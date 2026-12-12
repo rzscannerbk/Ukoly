@@ -3,13 +3,14 @@
   'use strict';
 
   const KEY = 'ukoly.v1';
-  const APP_VERSION = '1.0.0';
+  const APP_VERSION = '1.0.1';
   const LIST_COLORS = ['#2F5BEA', '#0E7C66', '#7A4BD1', '#C2410C', '#B42318', '#0369A1', '#4D7C0F', '#9D174D'];
   const REPEATS = [
     ['', 'Neopakovat'], ['1d', 'Každý den'], ['1w', 'Každý týden'], ['2w', 'Každé 2 týdny'],
     ['1m', 'Měsíčně'], ['3m', 'Každé 3 měsíce'], ['6m', 'Každých 6 měsíců'], ['1y', 'Ročně'], ['2y', 'Každé 2 roky']
   ];
   const TYPES = { ukol: 'Úkol', povinnost: 'Povinnost', napad: 'Nápad' };
+  const NOVY = { ukol: 'Nový úkol', povinnost: 'Nová povinnost', napad: 'Nový nápad' };
   const DNY = ['neděle', 'pondělí', 'úterý', 'středa', 'čtvrtek', 'pátek', 'sobota'];
   const DNY_K = ['ne', 'po', 'út', 'st', 'čt', 'pá', 'so'];
   const MESICE = ['ledna', 'února', 'března', 'dubna', 'května', 'června', 'července', 'srpna', 'září', 'října', 'listopadu', 'prosince'];
@@ -30,6 +31,8 @@
     trash: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14"/></svg>',
     inbox: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.5 5h13L22 12v6a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-6z"/></svg>'
   };
+
+  const TYPE_IC = { ukol: IC.check, povinnost: IC.repeat, napad: IC.idea };
 
   /* ---------- Data ---------- */
   let db = load();
@@ -508,9 +511,19 @@
     };
     if (st.type === 'napad') st.when = 'zadny';
     const root = $('#sheetRoot');
-    const close = () => { root.innerHTML = ''; document.removeEventListener('keydown', onKey); };
+    const close = () => {
+      root.innerHTML = '';
+      document.removeEventListener('keydown', onKey);
+      window.removeEventListener('hashchange', close);
+      document.body.classList.remove('sheet-open');
+      if (window.visualViewport) { visualViewport.removeEventListener('resize', fitSheet); visualViewport.removeEventListener('scroll', fitSheet); }
+    };
     const onKey = e => { if (e.key === 'Escape') close(); };
     document.addEventListener('keydown', onKey);
+    window.addEventListener('hashchange', close);
+    document.body.classList.add('sheet-open');
+    if (window.visualViewport) { visualViewport.addEventListener('resize', fitSheet); visualViewport.addEventListener('scroll', fitSheet); }
+    fitSheet();
 
     function whenDate() {
       const td = today();
@@ -526,9 +539,8 @@
       root.innerHTML =
         '<div class="sheet-backdrop" data-s="close"></div>' +
         '<section class="sheet" role="dialog" aria-modal="true" aria-labelledby="shTitle">' +
-        '<span class="grab" aria-hidden="true"></span>' +
-        '<div class="sheet-head"><h2 id="shTitle">' + (st.convertId ? 'Převést na úkol' : 'Nová položka') + '</h2><button type="button" class="back" data-s="close" style="padding:0">Zrušit</button></div>' +
-        '<div class="seg" role="radiogroup" aria-label="Typ">' + Object.keys(TYPES).map(k => '<button type="button" role="radio" aria-checked="' + (st.type === k) + '" class="' + (st.type === k ? 'on' : '') + '" data-s="type" data-v="' + k + '">' + TYPES[k] + '</button>').join('') + '</div>' +
+        '<div class="sheet-head"><h2 id="shTitle" class="sheet-h ' + st.type + '">' + TYPE_IC[st.type] + (st.convertId ? 'Převést na úkol' : NOVY[st.type]) + '</h2>' +
+        '<button type="button" class="back" data-s="close" style="padding:0">Zrušit</button></div>' +
         '<div><label class="lbl" for="shName">' + (isIdea ? 'Co tě napadlo' : st.type === 'povinnost' ? 'Jaká povinnost' : 'Co je potřeba udělat') + '</label><input id="shName" class="inp" value="' + esc(st.title) + '" autocomplete="off" enterkeyhint="done"></div>' +
         (isIdea ? '' : '<div><span class="lbl">Kdy</span><div class="chips wrap">' + whenOpts.map(w => '<button type="button" class="chip blue' + (st.when === w[0] ? ' on' : '') + '" data-s="when" data-v="' + w[0] + '">' + w[1] + '</button>').join('') + '</div>' +
           (st.when === 'datum' ? '<label class="sr" for="shDate">Datum</label><input id="shDate" type="date" class="inp" style="margin-top:10px" value="' + st.date + '">' : '') + '</div>') +
@@ -688,7 +700,39 @@
     }
   });
 
-  $('#btnAdd').addEventListener('click', () => openSheet());
+  /* Formulář drží v viditelné části obrazovky i s otevřenou klávesnicí (iOS) */
+  function fitSheet() {
+    const vv = window.visualViewport;
+    const r = document.documentElement.style;
+    if (!vv) return;
+    r.setProperty('--vv-top', vv.offsetTop + 'px');
+    r.setProperty('--vv-h', vv.height + 'px');
+  }
+  document.addEventListener('focusin', e => {
+    if (e.target.closest && e.target.closest('.sheet') && e.target.id !== 'shName') {
+      setTimeout(() => e.target.scrollIntoView({ block: 'nearest', behavior: 'smooth' }), 350);
+    }
+  });
+
+  /* ---------- Tlačítko + : nabídka typu ---------- */
+  const fabRoot = document.createElement('div');
+  document.body.appendChild(fabRoot);
+  function closeFab() { fabRoot.innerHTML = ''; document.body.classList.remove('fab-open'); $('#btnAdd').setAttribute('aria-expanded', 'false'); }
+  function openFab() {
+    document.body.classList.add('fab-open');
+    $('#btnAdd').setAttribute('aria-expanded', 'true');
+    fabRoot.innerHTML = '<div class="fab-backdrop" data-f="close"></div><div class="fab-menu" role="menu" aria-label="Přidat">' +
+      ['napad', 'povinnost', 'ukol'].map(t => '<button type="button" role="menuitem" class="fab-item ' + t + '" data-f="' + t + '">' + TYPE_IC[t] + '<span>' + TYPES[t] + '</span></button>').join('') + '</div>';
+  }
+  fabRoot.addEventListener('click', e => {
+    const b = e.target.closest('[data-f]'); if (!b) return;
+    const t = b.dataset.f;
+    closeFab();
+    if (t !== 'close') openSheet({ type: t });
+  });
+  $('#btnAdd').addEventListener('click', () => { if (document.body.classList.contains('fab-open')) closeFab(); else openFab(); });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && document.body.classList.contains('fab-open')) closeFab(); });
+  window.addEventListener('hashchange', closeFab);
 
   /* ---------- Záloha ---------- */
   function exportData() {

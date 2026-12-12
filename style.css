@@ -197,19 +197,36 @@ body.hide-tabbar .tabbar { display: none; }
 
 /* Spodní panel */
 .sheet-backdrop { position: fixed; inset: 0; background: rgba(20,20,20,0.4); z-index: 40; animation: fade .2s; }
+/* Formulář je přichycený nahoře – klávesnice zespodu ho nepřekryje */
 .sheet {
-  position: fixed; left: 0; right: 0; bottom: 0; z-index: 41;
-  max-width: 640px; margin: 0 auto;
-  max-height: calc(100% - var(--safe-t) - 24px); overflow-y: auto;
-  background: var(--card); border-radius: 24px 24px 0 0;
-  padding: 10px 20px calc(var(--safe-b) + 20px);
+  position: fixed; left: 8px; right: 8px; z-index: 41;
+  top: calc(var(--vv-top, 0px) + var(--safe-t) + 8px);
+  max-width: 624px; margin: 0 auto;
+  max-height: calc(var(--vv-h, 100vh) - var(--safe-t) - 16px);
+  overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain;
+  background: var(--card); border-radius: 22px;
+  padding: 14px 18px 18px;
   display: flex; flex-direction: column; gap: 16px;
-  box-shadow: 0 -8px 30px rgba(0,0,0,0.12);
-  animation: up .22s ease-out;
+  box-shadow: 0 12px 40px rgba(0,0,0,0.2);
+  animation: down .2s ease-out;
 }
-.sheet .grab { align-self: center; width: 40px; height: 5px; border-radius: 3px; background: var(--chip-border); }
+body.sheet-open { overflow: hidden; }
 .sheet-head { display: flex; justify-content: space-between; align-items: center; }
-.sheet-head h2 { margin: 0; font-size: 22px; font-weight: 700; }
+.sheet-head h2 { margin: 0; font-size: 20px; font-weight: 700; display: flex; align-items: center; gap: 10px; }
+.sheet-h svg { width: 22px; height: 22px; color: var(--accent); }
+.sheet-h.povinnost svg { color: var(--danger); }
+.sheet-h.napad svg { color: var(--idea); }
+
+/* Nabídka nad tlačítkem + */
+.fab-backdrop { position: fixed; inset: 0; background: rgba(20,20,20,0.35); z-index: 30; animation: fade .15s; }
+body.fab-open .tabbar { z-index: 32; }
+.fab-menu { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(var(--safe-b) + 74px); z-index: 31; display: flex; flex-direction: column; gap: 10px; align-items: stretch; animation: pop .18s ease-out; }
+.fab-item { height: 54px; min-width: 200px; padding: 0 22px; border-radius: 27px; border: none; background: var(--card); color: var(--text); font-size: 17px; font-weight: 600; display: flex; align-items: center; gap: 14px; box-shadow: 0 6px 20px rgba(0,0,0,0.18); }
+.fab-item svg { width: 24px; height: 24px; color: var(--accent); }
+.fab-item.povinnost svg { color: var(--danger); }
+.fab-item.napad svg { color: var(--idea); }
+.tab-add svg { transition: transform .18s; }
+body.fab-open .tab-add svg { transform: rotate(45deg); }
 .seg { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; background: var(--soft); padding: 4px; border-radius: 12px; }
 .seg button { height: 40px; border: none; border-radius: 9px; background: transparent; font-size: 14px; font-weight: 500; color: var(--muted); }
 .seg button.on { background: var(--card); color: var(--text); font-weight: 600; box-shadow: 0 1px 3px rgba(0,0,0,0.12); }
@@ -236,6 +253,7 @@ textarea.inp { height: 72px; padding: 10px 14px; font-size: 15px; resize: none; 
 .toast button { background: none; border: none; color: var(--accent); font-weight: 600; padding: 4px; }
 :root[data-theme="dark"] .toast button { color: #2F5BEA; }
 
-@keyframes up { from { transform: translateY(100%); } to { transform: none; } }
+@keyframes down { from { transform: translateY(-16px); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes pop { from { transform: translate(-50%, 12px); opacity: 0; } to { transform: translate(-50%, 0); opacity: 1; } }
 @keyframes fade { from { opacity: 0; } to { opacity: 1; } }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
