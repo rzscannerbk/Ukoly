@@ -1,0 +1,740 @@
+/* Úkoly – úkoly, povinnosti a nápady. Data jsou v localStorage tohoto zařízení. */
+(function () {
+  'use strict';
+
+  const KEY = 'ukoly.v1';
+  const APP_VERSION = '1.0.0';
+  const LIST_COLORS = ['#2F5BEA', '#0E7C66', '#7A4BD1', '#C2410C', '#B42318', '#0369A1', '#4D7C0F', '#9D174D'];
+  const REPEATS = [
+    ['', 'Neopakovat'], ['1d', 'Každý den'], ['1w', 'Každý týden'], ['2w', 'Každé 2 týdny'],
+    ['1m', 'Měsíčně'], ['3m', 'Každé 3 měsíce'], ['6m', 'Každých 6 měsíců'], ['1y', 'Ročně'], ['2y', 'Každé 2 roky']
+  ];
+  const TYPES = { ukol: 'Úkol', povinnost: 'Povinnost', napad: 'Nápad' };
+  const DNY = ['neděle', 'pondělí', 'úterý', 'středa', 'čtvrtek', 'pátek', 'sobota'];
+  const DNY_K = ['ne', 'po', 'út', 'st', 'čt', 'pá', 'so'];
+  const MESICE = ['ledna', 'února', 'března', 'dubna', 'května', 'června', 'července', 'srpna', 'září', 'října', 'listopadu', 'prosince'];
+
+  const IC = {
+    search: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>',
+    check: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12l5 5L19 7"/></svg>',
+    back: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>',
+    plus: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>',
+    idea: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-4 10.5c.7.7 1 1.5 1 2.5h6c0-1 .3-1.8 1-2.5A6 6 0 0 0 12 3z"/></svg>',
+    cal: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>',
+    clock: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>',
+    repeat: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17 2l4 4-4 4"/><path d="M3 11V9a3 3 0 0 1 3-3h15"/><path d="M7 22l-4-4 4-4"/><path d="M21 13v2a3 3 0 0 1-3 3H3"/></svg>',
+    list: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg>',
+    tag: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.6 13.4l-7.2 7.2a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8z"/><circle cx="7.5" cy="7.5" r="1.5"/></svg>',
+    type: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="M8 12h8"/></svg>',
+    x: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6L6 18M6 6l12 12"/></svg>',
+    trash: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14"/></svg>',
+    inbox: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.5 5h13L22 12v6a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-6z"/></svg>'
+  };
+
+  /* ---------- Data ---------- */
+  let db = load();
+
+  function defaults() {
+    return {
+      items: [],
+      lists: [
+        { id: 'domacnost', name: 'Domácnost', color: LIST_COLORS[0] },
+        { id: 'auto', name: 'Auto', color: LIST_COLORS[1] },
+        { id: 'prace', name: 'Práce', color: LIST_COLORS[2] }
+      ],
+      settings: { theme: 'auto', ahead: 7 }
+    };
+  }
+  function load() {
+    try {
+      const raw = localStorage.getItem(KEY);
+      if (raw) {
+        const d = JSON.parse(raw);
+        const def = defaults();
+        return {
+          items: Array.isArray(d.items) ? d.items : [],
+          lists: Array.isArray(d.lists) ? d.lists : def.lists,
+          settings: Object.assign(def.settings, d.settings || {})
+        };
+      }
+    } catch (e) { console.warn('Načtení dat selhalo', e); }
+    return defaults();
+  }
+  function save() {
+    try { localStorage.setItem(KEY, JSON.stringify(db)); }
+    catch (e) { toast('Uložení se nepovedlo – plné úložiště?'); }
+  }
+  const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+  const byId = id => db.items.find(i => i.id === id);
+  const listById = id => db.lists.find(l => l.id === id);
+
+  function newItem(p) {
+    return Object.assign({
+      id: uid(), type: 'ukol', title: '', note: '', list: '', due: '', time: '', repeat: '',
+      tag: '', steps: [], done: false, doneAt: null, created: Date.now(), updated: Date.now()
+    }, p);
+  }
+
+  /* ---------- Datumy ---------- */
+  function iso(d) { return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
+  function toDate(s) { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d); }
+  const today = () => iso(new Date());
+  function addDays(s, n) { const d = toDate(s); d.setDate(d.getDate() + n); return iso(d); }
+  function diffDays(a, b) { return Math.round((toDate(b) - toDate(a)) / 86400000); }
+  function addRepeat(s, code) {
+    const n = parseInt(code, 10), u = code.slice(-1);
+    if (u === 'd') return addDays(s, n);
+    if (u === 'w') return addDays(s, n * 7);
+    const d = toDate(s), day = d.getDate();
+    const months = u === 'm' ? n : n * 12;
+    const t = new Date(d.getFullYear(), d.getMonth() + months, 1);
+    const last = new Date(t.getFullYear(), t.getMonth() + 1, 0).getDate();
+    t.setDate(Math.min(day, last));
+    return iso(t);
+  }
+  const pl = (n, one, few, many) => n === 1 ? one : (n >= 2 && n <= 4 ? few : many);
+  function fmtLong(s) { const d = toDate(s); const t = DNY[d.getDay()] + ' ' + d.getDate() + '. ' + MESICE[d.getMonth()]; return t[0].toUpperCase() + t.slice(1); }
+  function fmtShort(s) { const d = toDate(s); return DNY_K[d.getDay()] + ' ' + d.getDate() + '. ' + (d.getMonth() + 1) + '.'; }
+  function dueLabel(s) {
+    const n = diffDays(today(), s);
+    if (n === 0) return 'dnes';
+    if (n === 1) return 'zítra';
+    if (n === -1) return 'včera';
+    if (n > 1 && n < 7) return DNY[toDate(s).getDay()];
+    return fmtShort(s);
+  }
+  function relDays(n) {
+    if (n < 0) { const a = -n; return a === 1 ? 'včera' : 'před ' + a + ' dny'; }
+    if (n === 0) return 'dnes';
+    if (n === 1) return 'zítra';
+    if (n < 14) return 'za ' + n + ' ' + pl(n, 'den', 'dny', 'dní');
+    const w = Math.round(n / 7);
+    if (w < 9) return 'za ' + w + ' ' + pl(w, 'týden', 'týdny', 'týdnů');
+    const m = Math.round(n / 30);
+    return 'za ' + m + ' ' + pl(m, 'měsíc', 'měsíce', 'měsíců');
+  }
+  const repeatLabel = c => (REPEATS.find(r => r[0] === c) || ['', ''])[1];
+  const timeOf = ts => { const d = new Date(ts); return d.getHours() + ':' + String(d.getMinutes()).padStart(2, '0'); };
+  const isoOf = ts => iso(new Date(ts));
+
+  /* ---------- Pomocné ---------- */
+  const $ = s => document.querySelector(s);
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
+  let toastTimer;
+  function toast(msg, undo) {
+    const t = $('#toast');
+    t.innerHTML = '<span>' + esc(msg) + '</span>' + (undo ? '<button type="button">Zpět</button>' : '');
+    if (undo) t.querySelector('button').onclick = () => { undo(); t.classList.remove('show'); };
+    t.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => t.classList.remove('show'), undo ? 5000 : 2500);
+  }
+  function snapshot() { const s = JSON.stringify(db.items); return () => { db.items = JSON.parse(s); save(); render(); }; }
+
+  function sortOpen(a, b) {
+    return (a.due || '9999').localeCompare(b.due || '9999') || (a.time || '99').localeCompare(b.time || '99') || a.created - b.created;
+  }
+
+  /* ---------- Akce ---------- */
+  function toggleDone(id) {
+    const it = byId(id); if (!it) return;
+    const undo = snapshot();
+    if (it.done) {
+      it.done = false; it.doneAt = null; it.updated = Date.now();
+      save(); render(); return;
+    }
+    if (it.repeat && it.due) {
+      const copy = newItem(Object.assign({}, it, { id: uid(), repeat: '', done: true, doneAt: Date.now(), series: it.id, steps: it.steps.map(s => Object.assign({}, s)) }));
+      db.items.push(copy);
+      it.due = addRepeat(it.due, it.repeat);
+      it.steps.forEach(s => { s.done = false; });
+      it.updated = Date.now();
+      save(); render();
+      toast('Hotovo. Další termín: ' + fmtShort(it.due), undo);
+      return;
+    }
+    it.done = true; it.doneAt = Date.now(); it.updated = Date.now();
+    save(); render();
+    toast('Hotovo', undo);
+  }
+
+  function postpone(id) {
+    const it = byId(id); if (!it) return;
+    const undo = snapshot();
+    const base = it.due && it.due > today() ? it.due : today();
+    it.due = addDays(base, 1); it.updated = Date.now();
+    save(); render();
+    toast('Odloženo na ' + dueLabel(it.due), undo);
+  }
+
+  function removeItem(id) {
+    const it = byId(id); if (!it) return;
+    const undo = snapshot();
+    db.items = db.items.filter(i => i.id !== id);
+    save();
+    goBack();
+    toast('Smazáno', undo);
+  }
+
+  /* ---------- Router ---------- */
+  let dnesFilter = 'vse';
+  let ideaTag = '';
+  let doneLimit = 30;
+  let searchQ = '';
+  let lastListHash = '#/dnes';
+
+  function route() {
+    const h = location.hash || '#/dnes';
+    const [, name, arg] = h.split('/');
+    return { name: name || 'dnes', arg: arg ? decodeURIComponent(arg) : '' };
+  }
+  function goBack() {
+    if (history.length > 1 && route().name === 'detail') history.back();
+    else location.hash = lastListHash;
+  }
+
+  function render() {
+    const r = route();
+    const view = $('#view');
+    const tabFor = { dnes: 'dnes', povinnosti: 'dnes', hotovo: 'dnes', hledat: 'dnes', tyden: 'tyden', napady: 'napady', vice: 'vice' };
+    document.querySelectorAll('.tab').forEach(t => {
+      const on = t.dataset.tab === tabFor[r.name];
+      t.classList.toggle('on', on);
+      if (on) t.setAttribute('aria-current', 'page'); else t.removeAttribute('aria-current');
+    });
+    const isDetail = r.name === 'detail';
+    document.body.classList.toggle('hide-tabbar', isDetail);
+    view.classList.toggle('no-tabbar', isDetail);
+    if (!isDetail) lastListHash = '#/' + r.name;
+    const fn = { dnes: vDnes, tyden: vTyden, napady: vNapady, vice: vVice, povinnosti: vPovinnosti, hotovo: vHotovo, detail: vDetail, hledat: vHledat }[r.name] || vDnes;
+    const keepScroll = view.dataset.route === location.hash;
+    const y = window.scrollY;
+    view.innerHTML = fn(r.arg);
+    view.dataset.route = location.hash;
+    if (keepScroll) window.scrollTo(0, y); else window.scrollTo(0, 0);
+    if (r.name === 'detail') autosize();
+    if (r.name === 'hledat') { const s = $('#q'); if (s && document.activeElement !== s) { s.focus(); s.setSelectionRange(s.value.length, s.value.length); } }
+  }
+
+  /* ---------- Řádek ---------- */
+  function rowHTML(it, opt) {
+    opt = opt || {};
+    const td = today();
+    const meta = [];
+    let badge = '';
+    let red = false;
+    if (it.type === 'napad') {
+      if (it.tag) meta.push(esc(it.tag));
+    } else if (it.done) {
+      meta.push('hotovo ' + (isoOf(it.doneAt) === td ? 'dnes ' + timeOf(it.doneAt) : fmtShort(isoOf(it.doneAt))));
+    } else if (it.type === 'povinnost') {
+      if (it.repeat) meta.push(repeatLabel(it.repeat));
+      if (it.due) {
+        meta.push(fmtShort(it.due));
+        const n = diffDays(td, it.due);
+        badge = '<span class="badge ' + (n < 0 ? 'red' : n <= db.settings.ahead && n <= 7 ? 'warn' : '') + '">' + relDays(n) + '</span>';
+      }
+    } else {
+      if (it.due) {
+        const n = diffDays(td, it.due);
+        if (n < 0) { red = true; meta.push('Zpožděno · ' + dueLabel(it.due)); }
+        else if (!(opt.hideToday && n === 0)) meta.push(dueLabel(it.due));
+      }
+      if (it.time) meta.push((it.due === td && opt.hideToday ? 'do ' : '') + it.time);
+    }
+    if (it.steps && it.steps.length && it.type !== 'napad') meta.push(it.steps.filter(s => s.done).length + '/' + it.steps.length + ' kroků');
+    const l = it.list && listById(it.list);
+    if (l && opt.showList) meta.push(esc(l.name));
+    const lead = it.type === 'napad' && !it.done
+      ? '<span class="check idea-ic" aria-hidden="true">' + IC.idea + '</span>'
+      : '<button type="button" class="check' + (it.done ? ' on' : '') + (it.type === 'povinnost' && !it.done && it.due && it.due < td ? ' red' : '') + '" data-act="toggle" data-id="' + it.id + '" aria-label="' + (it.done ? 'Vrátit mezi nehotové' : 'Označit jako hotové') + '"><i>' + IC.check + '</i></button>';
+    return '<div class="row' + (it.done ? ' done' : '') + '">' + lead +
+      '<button type="button" class="row-main" data-act="open" data-id="' + it.id + '"><span class="row-title">' + esc(it.title) + '</span>' +
+      (meta.length ? '<span class="row-meta' + (red ? ' red' : '') + '">' + meta.join(' · ') + '</span>' : '') + '</button>' + badge + '</div>';
+  }
+  function cardHTML(title, items, opt) {
+    opt = opt || {};
+    return '<section class="card' + (opt.alert ? ' alert' : '') + '"><h2 class="card-title' + (opt.red ? ' red' : '') + '"><span>' + title + '</span>' + (opt.right || '') + '</h2>' +
+      (items.length ? items.map(i => rowHTML(i, opt)).join('') : '<div class="empty">' + (opt.empty || 'Nic tu není.') + '</div>') + '</section>';
+  }
+  function headHTML(sub, title, right) {
+    return '<header class="head"><div class="head-top"><span class="head-sub">' + sub + '</span>' + (right || '') + '</div><h1>' + title + '</h1></header>';
+  }
+  const searchBtn = '<a class="icon-btn" href="#/hledat" aria-label="Hledat">' + IC.search + '</a>';
+
+  /* ---------- Dnes ---------- */
+  function vDnes() {
+    const td = today();
+    const ahead = addDays(td, db.settings.ahead);
+    const doneToday = i => i.done && i.doneAt && isoOf(i.doneAt) === td;
+    const ukolyOpen = db.items.filter(i => i.type === 'ukol' && !i.done && (!i.due || i.due <= td)).sort(sortOpen);
+    const ukolyDone = db.items.filter(i => i.type === 'ukol' && doneToday(i)).sort((a, b) => a.doneAt - b.doneAt);
+    const povOpen = db.items.filter(i => i.type === 'povinnost' && !i.done && i.due && i.due <= ahead).sort(sortOpen);
+    const povDone = db.items.filter(i => i.type === 'povinnost' && doneToday(i));
+    const ideas = db.items.filter(i => i.type === 'napad' && !i.done).sort((a, b) => b.created - a.created).slice(0, 3);
+
+    const doneN = ukolyDone.length + povDone.length;
+    const total = doneN + ukolyOpen.filter(i => i.due && i.due <= td).length + povOpen.filter(i => i.due <= td).length;
+    const pct = total ? Math.round(doneN / total * 100) : 0;
+    const prog = total
+      ? '<a class="progress" href="#/hotovo"><span class="bar"><span style="width:' + pct + '%"></span></span><span>' + doneN + ' z ' + total + ' hotovo ›</span></a>'
+      : '<a class="progress" href="#/hotovo"><span>' + (doneN ? doneN + ' hotovo ›' : 'Na dnešek nic s termínem · historie ›') + '</span></a>';
+
+    let html = '<header class="head"><div class="head-top"><span class="head-sub">' + fmtLong(td) + '</span>' + searchBtn + '</div><h1>Dnes</h1>' + prog + '</header>';
+    html += '<nav class="chips" aria-label="Filtr">' +
+      '<button type="button" class="chip' + (dnesFilter === 'vse' ? ' on' : '') + '" data-act="filter" data-v="vse">Vše</button>' +
+      '<button type="button" class="chip' + (dnesFilter === 'ukoly' ? ' on' : '') + '" data-act="filter" data-v="ukoly">Úkoly</button>' +
+      '<a class="chip" href="#/povinnosti">Povinnosti</a><a class="chip" href="#/napady">Nápady</a></nav>';
+    html += '<div class="stack">';
+    html += cardHTML('Úkoly', ukolyOpen.concat(ukolyDone), { hideToday: true, empty: 'Na dnešek žádné úkoly. Přidej je tlačítkem +.' });
+    if (dnesFilter === 'vse') {
+      if (povOpen.length || povDone.length) html += cardHTML('Povinnosti', povOpen.concat(povDone), { right: '<a href="#/povinnosti" style="text-decoration:none;text-transform:none;letter-spacing:0">Vše ›</a>' });
+      if (ideas.length) html += cardHTML('Nápady', ideas, { right: '<a href="#/napady" style="text-decoration:none;text-transform:none;letter-spacing:0">Vše ›</a>' });
+    }
+    html += '</div>';
+    return html;
+  }
+
+  /* ---------- Povinnosti ---------- */
+  function vPovinnosti() {
+    const td = today();
+    const all = db.items.filter(i => i.type === 'povinnost' && !i.done).sort(sortOpen);
+    const over = all.filter(i => i.due && i.due < td);
+    const week = all.filter(i => i.due && i.due >= td && i.due <= addDays(td, 7));
+    const later = all.filter(i => i.due && i.due > addDays(td, 7));
+    const nodate = all.filter(i => !i.due);
+    const sub = all.length + ' ' + pl(all.length, 'aktivní', 'aktivní', 'aktivních') + (over.length ? ' · <span style="color:var(--danger);font-weight:600">' + over.length + ' po termínu</span>' : '');
+    let html = '<header class="head"><div class="head-top"><span class="head-sub">Opakující se a s termínem</span>' + searchBtn + '</div><h1>Povinnosti</h1><span class="head-sub" style="margin-top:4px">' + sub + '</span></header>';
+    html += '<nav class="chips" aria-label="Filtr"><a class="chip" href="#/dnes" data-act="filter" data-v="vse">Vše</a><a class="chip" href="#/dnes" data-act="filter" data-v="ukoly">Úkoly</a><span class="chip on" aria-current="page">Povinnosti</span><a class="chip" href="#/napady">Nápady</a></nav>';
+    if (!all.length) return html + emptyBig('Zatím žádné povinnosti', 'Platby, STK, pojištění, odečty… Přidej je tlačítkem + a nastav opakování.');
+    html += '<div class="stack">';
+    if (over.length) html += cardHTML('Po termínu', over, { red: true, alert: true });
+    if (week.length) html += cardHTML('Tento týden', week);
+    if (later.length) html += cardHTML('Později', later);
+    if (nodate.length) html += cardHTML('Bez termínu', nodate);
+    return html + '</div>';
+  }
+
+  /* ---------- Týden ---------- */
+  function vTyden() {
+    const td = today();
+    const open = db.items.filter(i => !i.done && i.type !== 'napad' || (i.type === 'napad' && !i.done && i.due));
+    const end = addDays(td, 6);
+    let html = headHTML(fmtShort(td).slice(3) + ' – ' + fmtShort(end).slice(3), 'Týden', searchBtn);
+    html += '<div class="stack">';
+    const over = open.filter(i => i.due && i.due < td).sort(sortOpen);
+    if (over.length) html += cardHTML('Po termínu', over, { red: true, alert: true });
+    for (let k = 0; k < 7; k++) {
+      const d = addDays(td, k);
+      const items = open.filter(i => i.due === d).sort(sortOpen);
+      const title = k === 0 ? 'Dnes · ' + DNY[toDate(d).getDay()] + ' ' + toDate(d).getDate() + '.' : k === 1 ? 'Zítra · ' + DNY[toDate(d).getDay()] + ' ' + toDate(d).getDate() + '.' : fmtLong(d);
+      html += '<section class="day"><h2 class="' + (k === 0 ? 'today' : '') + '">' + title + '</h2>' +
+        (items.length ? '<div class="card">' + items.map(i => rowHTML(i, { hideToday: true })).join('') + '</div>' : '<div class="card"><div class="empty" style="padding:12px 16px">Volno</div></div>') + '</section>';
+    }
+    const nodate = open.filter(i => !i.due && i.type === 'ukol').sort(sortOpen);
+    if (nodate.length) html += cardHTML('Bez termínu', nodate);
+    return html + '</div>';
+  }
+
+  /* ---------- Nápady ---------- */
+  function vNapady() {
+    const all = db.items.filter(i => i.type === 'napad' && !i.done).sort((a, b) => b.created - a.created);
+    const tags = [...new Set(all.map(i => i.tag).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'cs'));
+    if (ideaTag && !tags.includes(ideaTag)) ideaTag = '';
+    const shown = ideaTag ? all.filter(i => i.tag === ideaTag) : all;
+    let html = headHTML(all.length + ' ' + pl(all.length, 'nápad', 'nápady', 'nápadů') + ' · nech je dozrát', 'Nápady', searchBtn);
+    if (!all.length) return html + emptyBig('Žádné nápady', 'Co tě napadne, to sem hoď. Až dozraje, převedeš to na úkol.', 'idea');
+    if (tags.length) {
+      html += '<nav class="chips" aria-label="Štítky"><button type="button" class="chip' + (!ideaTag ? ' on' : '') + '" data-act="tag" data-v="">Vše</button>' +
+        tags.map(t => '<button type="button" class="chip' + (ideaTag === t ? ' on' : '') + '" data-act="tag" data-v="' + esc(t) + '">' + esc(t) + '</button>').join('') + '</nav>';
+    }
+    html += '<div class="ideas">' + shown.map(i =>
+      '<article class="idea"><button type="button" class="idea-head" data-act="open" data-id="' + i.id + '"><span class="idea-ic">' + IC.idea + '</span><span>' + esc(i.title) + '</span></button>' +
+      (i.note ? '<p>' + esc(i.note) + '</p>' : '') +
+      '<div class="idea-foot">' + (i.tag ? '<span class="badge">' + esc(i.tag) + '</span>' : '<span></span>') +
+      '<button type="button" class="link-btn" data-act="convert" data-id="' + i.id + '">Převést na úkol →</button></div></article>').join('') + '</div>';
+    return html;
+  }
+
+  /* ---------- Hotovo ---------- */
+  function vHotovo() {
+    const td = today();
+    const done = db.items.filter(i => i.done && i.doneAt).sort((a, b) => b.doneAt - a.doneAt);
+    const dow = (toDate(td).getDay() + 6) % 7;
+    const mon = addDays(td, -dow);
+    const counts = [];
+    for (let k = 0; k < 7; k++) { const d = addDays(mon, k); counts.push(done.filter(i => isoOf(i.doneAt) === d).length); }
+    const week = counts.reduce((a, b) => a + b, 0);
+    const prevMon = addDays(mon, -7);
+    const prev = done.filter(i => { const d = isoOf(i.doneAt); return d >= prevMon && d < mon; }).length;
+    const max = Math.max(1, ...counts);
+    const diff = week - prev;
+    let html = '<div><a class="back" href="#/dnes">' + IC.back + 'Dnes</a></div><header class="head" style="padding-top:0"><h1>Hotovo</h1></header><div class="stack">';
+    html += '<section class="card stats"><div class="stats-top"><div style="display:flex;flex-direction:column;gap:2px"><span class="head-sub">Tento týden</span><span class="stats-num">' + week + ' hotovo</span></div>' +
+      (prev || week ? '<span class="badge ' + (diff >= 0 ? '' : '') + '" style="' + (diff >= 0 ? 'background:var(--ok-soft);color:var(--ok)' : '') + '">' + (diff >= 0 ? '+' : '') + diff + ' oproti minule</span>' : '') + '</div>' +
+      '<div class="bars" role="img" aria-label="Hotové po dnech: ' + counts.map((c, k) => DNY_K[(k + 1) % 7] + ' ' + c).join(', ') + '">' +
+      counts.map((c, k) => '<div class="' + (k === dow ? 'cur' : '') + '"><b style="height:' + (k > dow ? 4 : Math.max(4, Math.round(c / max * 80))) + 'px"></b><small>' + DNY_K[(k + 1) % 7].replace(/^./, m => m.toUpperCase()) + '</small></div>').join('') + '</div></section>';
+    if (!done.length) return html + '</div>' + emptyBig('Zatím nic hotového', 'Odškrtnuté úkoly a povinnosti se objeví tady.');
+    const shown = done.slice(0, doneLimit);
+    const groups = {};
+    shown.forEach(i => { const d = isoOf(i.doneAt); (groups[d] = groups[d] || []).push(i); });
+    Object.keys(groups).forEach(d => {
+      const n = diffDays(d, td);
+      const title = n === 0 ? 'Dnes' : n === 1 ? 'Včera' : fmtLong(d);
+      html += '<section class="card"><h2 class="card-title"><span>' + title + '</span></h2>' + groups[d].map(i =>
+        '<div class="row"><span class="done-ic ' + i.type + '">' + IC.check + '</span><button type="button" class="row-main" data-act="open" data-id="' + i.id + '"><span class="row-title">' + esc(i.title) + '</span></button><span class="row-meta">' + timeOf(i.doneAt) + '</span></div>').join('') + '</section>';
+    });
+    if (done.length > doneLimit) html += '<div class="center"><button type="button" class="link-btn" data-act="more">Zobrazit starší</button></div>';
+    return html + '</div>';
+  }
+
+  /* ---------- Hledat ---------- */
+  function vHledat() {
+    const q = searchQ.trim().toLowerCase();
+    const norm = s => (s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+    const nq = norm(q);
+    let html = '<div class="search"><a class="back" href="#/dnes" aria-label="Zpět">' + IC.back + '</a><label for="q" class="sr">Hledat</label><input id="q" class="inp" type="search" placeholder="Hledat v úkolech, povinnostech a nápadech" value="' + esc(searchQ) + '" autocomplete="off"></div><div id="results">';
+    html += resultsHTML(nq, norm) + '</div>';
+    return html;
+  }
+  function resultsHTML(nq, norm) {
+    if (!nq) return '<div class="empty-big">' + IC.search + '<div>Začni psát…</div></div>';
+    const res = db.items.filter(i => norm(i.title + ' ' + i.note + ' ' + i.tag + ' ' + (i.steps || []).map(s => s.t).join(' ')).includes(nq))
+      .sort((a, b) => (a.done - b.done) || sortOpen(a, b));
+    if (!res.length) return '<div class="empty-big">Nic nenalezeno.</div>';
+    return '<div class="stack">' + cardHTML('Nalezeno ' + res.length, res, { showList: true }) + '</div>';
+  }
+
+  /* ---------- Detail ---------- */
+  function vDetail(id) {
+    const it = byId(id);
+    if (!it) return '<div><a class="back" href="#/dnes">' + IC.back + 'Dnes</a></div>' + emptyBig('Položka neexistuje', 'Možná byla smazána.');
+    const backLbl = { '#/dnes': 'Dnes', '#/tyden': 'Týden', '#/napady': 'Nápady', '#/povinnosti': 'Povinnosti', '#/hotovo': 'Hotovo', '#/hledat': 'Hledat', '#/vice': 'Více' }[lastListHash] || 'Zpět';
+    const isIdea = it.type === 'napad';
+    const listName = it.list && listById(it.list) ? listById(it.list).name : '';
+    let html = '<div class="head-top"><button type="button" class="back" data-act="back">' + IC.back + backLbl + '</button></div>';
+    html += '<div class="stack"><div style="padding:0 8px;display:flex;flex-direction:column;gap:10px">' +
+      '<span class="type-pill ' + it.type + '">' + TYPES[it.type] + (listName ? ' · ' + esc(listName) : '') + (it.done ? ' · hotovo' : '') + '</span>' +
+      '<label for="dTitle" class="sr">Název</label><textarea id="dTitle" class="title-input" rows="1" data-field="title">' + esc(it.title) + '</textarea></div>';
+
+    html += '<section class="card" style="padding:0">';
+    html += field(IC.type, 'Typ', 'dType', '<select id="dType" data-field="type">' + Object.keys(TYPES).map(k => '<option value="' + k + '"' + (k === it.type ? ' selected' : '') + '>' + TYPES[k] + '</option>').join('') + '</select>');
+    if (!isIdea || it.due) {
+      html += field(IC.cal, 'Termín', 'dDue', pickHTML('dDue', 'date', 'due', it.due, it.due ? fmtLong(it.due) : 'Bez termínu') +
+        (it.due ? '<button type="button" class="icon-btn" data-act="cleardue" aria-label="Zrušit termín" style="width:36px;height:36px;color:var(--muted)">' + IC.x + '</button>' : ''));
+    }
+    if (!isIdea) {
+      html += field(IC.clock, 'Čas', 'dTime', pickHTML('dTime', 'time', 'time', it.time, it.time || 'Kdykoli') +
+        (it.time ? '<button type="button" class="icon-btn" data-act="cleartime" aria-label="Zrušit čas" style="width:36px;height:36px;color:var(--muted)">' + IC.x + '</button>' : ''));
+      html += field(IC.repeat, 'Opakovat', 'dRep', '<select id="dRep" data-field="repeat">' + REPEATS.map(r => '<option value="' + r[0] + '"' + (r[0] === it.repeat ? ' selected' : '') + '>' + r[1] + '</option>').join('') + '</select>');
+    }
+    html += field(IC.list, 'Seznam', 'dList', '<select id="dList" data-field="list"><option value="">Žádný</option>' + db.lists.map(l => '<option value="' + l.id + '"' + (l.id === it.list ? ' selected' : '') + '>' + esc(l.name) + '</option>').join('') + '</select>');
+    if (isIdea) html += field(IC.tag, 'Štítek', 'dTag', '<input id="dTag" data-field="tag" list="tagList" value="' + esc(it.tag) + '" placeholder="např. Dům">' + tagDatalist());
+    html += '</section>';
+
+    if (it.repeat && !it.due) html += '<div class="empty" style="padding:0 8px;color:var(--warn)">Pro opakování nastav termín – od něj se počítá další.</div>';
+
+    const sd = it.steps.filter(s => s.done).length;
+    html += '<section class="card"><h2 class="card-title"><span>Kroky' + (it.steps.length ? ' · ' + sd + '/' + it.steps.length : '') + '</span></h2>' +
+      it.steps.map(s => '<div class="row' + (s.done ? ' done' : '') + '"><button type="button" class="check sq' + (s.done ? ' on' : '') + '" data-act="step" data-sid="' + s.id + '" aria-label="' + (s.done ? 'Krok nehotový' : 'Krok hotový') + '"><i>' + IC.check + '</i></button>' +
+        '<label class="sr" for="s_' + s.id + '">Krok</label><input id="s_' + s.id + '" class="step-input" data-step="' + s.id + '" value="' + esc(s.t) + '">' +
+        '<button type="button" class="icon-btn" data-act="stepdel" data-sid="' + s.id + '" aria-label="Smazat krok" style="width:36px;height:36px;color:var(--muted)">' + IC.x + '</button></div>').join('') +
+      '<div class="row"><span class="check sq" aria-hidden="true" style="opacity:.5"><i></i></span><label class="sr" for="newStep">Nový krok</label><input id="newStep" class="step-input" placeholder="Přidat krok" enterkeyhint="done"></div></section>';
+
+    html += '<section class="card" style="padding:14px 16px"><label for="dNote" class="card-title" style="padding:0 0 6px">Poznámka</label><textarea id="dNote" class="note" data-field="note" placeholder="Doplňující informace…">' + esc(it.note) + '</textarea></section>';
+
+    html += '<div class="actions">';
+    if (isIdea && !it.done) {
+      html += '<button type="button" class="btn" data-act="convert" data-id="' + it.id + '">Převést na úkol</button>';
+      html += '<button type="button" class="btn ghost" data-act="toggle" data-id="' + it.id + '">Archivovat nápad</button>';
+    } else if (it.done) {
+      html += '<button type="button" class="btn" data-act="toggle" data-id="' + it.id + '">Vrátit mezi nehotové</button>';
+    } else {
+      html += '<button type="button" class="btn" data-act="toggle" data-id="' + it.id + '">' + IC.check + (it.repeat && it.due ? 'Hotovo – naplánovat další' : 'Označit jako hotové') + '</button>';
+      html += '<button type="button" class="btn ghost" data-act="postpone" data-id="' + it.id + '">Odložit o den</button>';
+    }
+    html += '<button type="button" class="btn danger" data-act="delete" data-id="' + it.id + '">Smazat</button>';
+    html += '<p class="empty" style="text-align:center;padding:4px">Vytvořeno ' + fmtShort(isoOf(it.created)) + ' ' + timeOf(it.created) + '</p></div></div>';
+    return html;
+  }
+  function field(icon, label, forId, control) {
+    return '<div class="field">' + icon + '<label for="' + forId + '">' + label + '</label>' + control + '</div>';
+  }
+  function pickHTML(id, type, fieldName, value, text) {
+    return '<span style="position:relative;display:inline-flex;align-items:center;min-height:40px;color:var(--accent);font-size:15px">' + esc(text) +
+      '<input id="' + id + '" type="' + type + '" data-field="' + fieldName + '" value="' + esc(value) + '" style="position:absolute;inset:0;opacity:0;width:100%;max-width:none"></span>';
+  }
+  function tagDatalist() {
+    const tags = [...new Set(db.items.map(i => i.tag).filter(Boolean))];
+    return '<datalist id="tagList">' + tags.map(t => '<option value="' + esc(t) + '">').join('') + '</datalist>';
+  }
+  function autosize() {
+    document.querySelectorAll('.title-input').forEach(t => { t.style.height = 'auto'; t.style.height = t.scrollHeight + 'px'; });
+  }
+
+  /* ---------- Více ---------- */
+  function vVice() {
+    const s = db.settings;
+    const counts = id => db.items.filter(i => i.list === id && !i.done).length;
+    let html = '<header class="head"><div class="head-top"></div><h1>Více</h1></header><div class="stack">';
+    html += '<section class="card"><h2 class="card-title"><span>Seznamy</span></h2>' + db.lists.map(l =>
+      '<div class="row"><span class="list-dot" style="background:' + esc(l.color) + '"></span><button type="button" class="row-main" data-act="renlist" data-lid="' + l.id + '"><span class="row-title">' + esc(l.name) + '</span></button>' +
+      '<span class="row-meta">' + counts(l.id) + '</span><button type="button" class="icon-btn" data-act="dellist" data-lid="' + l.id + '" aria-label="Smazat seznam ' + esc(l.name) + '" style="color:var(--muted)">' + IC.trash + '</button></div>').join('') +
+      '<button type="button" class="link-btn" data-act="newlist">' + IC.plus + 'Nový seznam</button></section>';
+    html += '<section class="card" style="padding-bottom:0"><h2 class="card-title"><span>Nastavení</span></h2>';
+    html += field('', 'Vzhled', 'sTheme', '<select id="sTheme" data-setting="theme"><option value="auto"' + (s.theme === 'auto' ? ' selected' : '') + '>Podle systému</option><option value="light"' + (s.theme === 'light' ? ' selected' : '') + '>Světlý</option><option value="dark"' + (s.theme === 'dark' ? ' selected' : '') + '>Tmavý</option></select>');
+    html += field('', 'Povinnosti na Dnes předem', 'sAhead', '<select id="sAhead" data-setting="ahead">' + [0, 1, 3, 7, 14, 30].map(n => '<option value="' + n + '"' + (s.ahead === n ? ' selected' : '') + '>' + (n === 0 ? 'jen v den termínu' : n + ' ' + pl(n, 'den', 'dny', 'dní')) + '</option>').join('') + '</select>');
+    html += '</section>';
+    const doneOld = db.items.filter(i => i.done && i.doneAt && diffDays(isoOf(i.doneAt), today()) > 30).length;
+    html += '<section class="card"><h2 class="card-title"><span>Data</span></h2>' +
+      '<div class="row"><button type="button" class="row-main" data-act="export"><span class="row-title">Zálohovat (export)</span><span class="row-meta">Stáhne soubor JSON se všemi položkami</span></button></div>' +
+      '<div class="row"><label class="row-main" for="importFile" style="cursor:pointer"><span class="row-title">Obnovit ze zálohy</span><span class="row-meta">Nahradí data v tomto zařízení</span></label><input type="file" id="importFile" accept="application/json,.json" class="sr"></div>' +
+      '<div class="row"><button type="button" class="row-main" data-act="purge"' + (doneOld ? '' : ' disabled') + '><span class="row-title">Uklidit hotové starší 30 dní</span><span class="row-meta">' + doneOld + ' ' + pl(doneOld, 'položka', 'položky', 'položek') + '</span></button></div></section>';
+    html += '<p class="empty" style="text-align:center">Úkoly ' + APP_VERSION + ' · data jsou uložená jen v tomto zařízení</p></div>';
+    return html;
+  }
+
+  function emptyBig(title, text, icon) {
+    return '<div class="empty-big">' + (IC[icon] || IC.inbox) + '<div style="font-weight:600;color:var(--text);margin-bottom:4px">' + title + '</div><div>' + text + '</div></div>';
+  }
+
+  /* ---------- Spodní panel: nová položka ---------- */
+  function openSheet(pre) {
+    pre = pre || {};
+    const st = {
+      type: pre.type || (route().name === 'napady' ? 'napad' : route().name === 'povinnosti' ? 'povinnost' : 'ukol'),
+      title: pre.title || '', note: pre.note || '', list: pre.list || '', tag: pre.tag || '',
+      when: 'dnes', date: today(), repeat: '1m', convertId: pre.convertId || null
+    };
+    if (st.type === 'napad') st.when = 'zadny';
+    const root = $('#sheetRoot');
+    const close = () => { root.innerHTML = ''; document.removeEventListener('keydown', onKey); };
+    const onKey = e => { if (e.key === 'Escape') close(); };
+    document.addEventListener('keydown', onKey);
+
+    function whenDate() {
+      const td = today();
+      if (st.when === 'dnes') return td;
+      if (st.when === 'zitra') return addDays(td, 1);
+      if (st.when === 'tyden') { const dow = toDate(td).getDay(); return addDays(td, dow === 0 ? 0 : 7 - dow); }
+      if (st.when === 'datum') return st.date;
+      return '';
+    }
+    function draw(focusTitle) {
+      const isIdea = st.type === 'napad';
+      const whenOpts = [['dnes', 'Dnes'], ['zitra', 'Zítra'], ['tyden', 'Do neděle'], ['datum', 'Vybrat datum'], ['zadny', 'Bez termínu']];
+      root.innerHTML =
+        '<div class="sheet-backdrop" data-s="close"></div>' +
+        '<section class="sheet" role="dialog" aria-modal="true" aria-labelledby="shTitle">' +
+        '<span class="grab" aria-hidden="true"></span>' +
+        '<div class="sheet-head"><h2 id="shTitle">' + (st.convertId ? 'Převést na úkol' : 'Nová položka') + '</h2><button type="button" class="back" data-s="close" style="padding:0">Zrušit</button></div>' +
+        '<div class="seg" role="radiogroup" aria-label="Typ">' + Object.keys(TYPES).map(k => '<button type="button" role="radio" aria-checked="' + (st.type === k) + '" class="' + (st.type === k ? 'on' : '') + '" data-s="type" data-v="' + k + '">' + TYPES[k] + '</button>').join('') + '</div>' +
+        '<div><label class="lbl" for="shName">' + (isIdea ? 'Co tě napadlo' : st.type === 'povinnost' ? 'Jaká povinnost' : 'Co je potřeba udělat') + '</label><input id="shName" class="inp" value="' + esc(st.title) + '" autocomplete="off" enterkeyhint="done"></div>' +
+        (isIdea ? '' : '<div><span class="lbl">Kdy</span><div class="chips wrap">' + whenOpts.map(w => '<button type="button" class="chip blue' + (st.when === w[0] ? ' on' : '') + '" data-s="when" data-v="' + w[0] + '">' + w[1] + '</button>').join('') + '</div>' +
+          (st.when === 'datum' ? '<label class="sr" for="shDate">Datum</label><input id="shDate" type="date" class="inp" style="margin-top:10px" value="' + st.date + '">' : '') + '</div>') +
+        '<div class="box">' +
+        (st.type === 'povinnost' ? field(IC.repeat, 'Opakovat', 'shRep', '<select id="shRep">' + REPEATS.map(r => '<option value="' + r[0] + '"' + (r[0] === st.repeat ? ' selected' : '') + '>' + r[1] + '</option>').join('') + '</select>') : '') +
+        field(IC.list, 'Seznam', 'shList', '<select id="shList"><option value="">Žádný</option>' + db.lists.map(l => '<option value="' + l.id + '"' + (l.id === st.list ? ' selected' : '') + '>' + esc(l.name) + '</option>').join('') + '</select>') +
+        (isIdea ? field(IC.tag, 'Štítek', 'shTag', '<input id="shTag" list="tagList" value="' + esc(st.tag) + '" placeholder="např. Dům">' + tagDatalist()) : '') +
+        '</div>' +
+        '<div><label class="lbl" for="shNote">Poznámka</label><textarea id="shNote" class="inp" placeholder="Nepovinné…">' + esc(st.note) + '</textarea></div>' +
+        '<button type="button" class="btn" data-s="save">Uložit</button></section>';
+      const name = $('#shName');
+      if (focusTitle) { name.focus(); }
+    }
+    function readInputs() {
+      const g = id => document.getElementById(id);
+      if (g('shName')) st.title = g('shName').value;
+      if (g('shNote')) st.note = g('shNote').value;
+      if (g('shList')) st.list = g('shList').value;
+      if (g('shTag')) st.tag = g('shTag').value.trim();
+      if (g('shRep')) st.repeat = g('shRep').value;
+      if (g('shDate') && g('shDate').value) st.date = g('shDate').value;
+    }
+    function doSave() {
+      readInputs();
+      const title = st.title.trim();
+      if (!title) { $('#shName').focus(); toast('Napiš název'); return; }
+      const due = st.type === 'napad' ? '' : whenDate();
+      const data = { type: st.type, title, note: st.note.trim(), list: st.list, due, repeat: st.type === 'povinnost' && due ? st.repeat : '', tag: st.type === 'napad' ? st.tag : '' };
+      if (st.convertId) {
+        const it = byId(st.convertId);
+        if (it) { Object.assign(it, data, { updated: Date.now() }); }
+        toast('Převedeno na ' + TYPES[st.type].toLowerCase());
+      } else {
+        db.items.push(newItem(data));
+        toast(TYPES[st.type] + ' přidán' + (st.type === 'povinnost' ? 'a' : ''));
+      }
+      save(); close(); render();
+    }
+    root.onclick = e => {
+      const b = e.target.closest('[data-s]'); if (!b) return;
+      const a = b.dataset.s;
+      if (a === 'close') return close();
+      if (a === 'save') return doSave();
+      readInputs();
+      if (a === 'type') {
+        st.type = b.dataset.v;
+        if (st.type === 'napad') st.when = 'zadny';
+        else if (st.when === 'zadny' && st.type === 'povinnost') st.when = 'dnes';
+      }
+      if (a === 'when') st.when = b.dataset.v;
+      draw(false);
+    };
+    root.onkeydown = e => { if (e.key === 'Enter' && e.target.id === 'shName') { e.preventDefault(); doSave(); } };
+    draw(true);
+  }
+
+  /* ---------- Události ---------- */
+  document.addEventListener('click', e => {
+    const p = e.target;
+    if (p.matches && p.matches('input[type="date"], input[type="time"]') && p.showPicker) { try { p.showPicker(); } catch (err) { /* iOS si poradí samo */ } }
+    const b = e.target.closest('[data-act]');
+    if (!b || !$('#view').contains(b)) return;
+    const a = b.dataset.act, id = b.dataset.id;
+    const it = id ? byId(id) : null;
+    switch (a) {
+      case 'toggle': toggleDone(id); break;
+      case 'open': location.hash = '#/detail/' + id; break;
+      case 'back': goBack(); break;
+      case 'filter': dnesFilter = b.dataset.v; if (route().name === 'dnes') { e.preventDefault(); render(); } break;
+      case 'tag': ideaTag = b.dataset.v; render(); break;
+      case 'more': doneLimit += 30; render(); break;
+      case 'convert': if (it) openSheet({ type: 'ukol', title: it.title, note: it.note, list: it.list, convertId: it.id }); break;
+      case 'postpone': postpone(id); break;
+      case 'delete': if (confirm('Opravdu smazat „' + (it ? it.title : '') + '“?')) removeItem(id); break;
+      case 'cleardue': { const d = curDetail(); if (d) { d.due = ''; d.updated = Date.now(); save(); render(); } break; }
+      case 'cleartime': { const d = curDetail(); if (d) { d.time = ''; d.updated = Date.now(); save(); render(); } break; }
+      case 'step': { const d = curDetail(); const s = d && d.steps.find(x => x.id === b.dataset.sid); if (s) { s.done = !s.done; save(); render(); } break; }
+      case 'stepdel': { const d = curDetail(); if (d) { d.steps = d.steps.filter(x => x.id !== b.dataset.sid); save(); render(); } break; }
+      case 'newlist': {
+        const n = (prompt('Název nového seznamu') || '').trim();
+        if (n) { db.lists.push({ id: uid(), name: n, color: LIST_COLORS[db.lists.length % LIST_COLORS.length] }); save(); render(); }
+        break;
+      }
+      case 'renlist': {
+        const l = listById(b.dataset.lid); if (!l) break;
+        const n = (prompt('Přejmenovat seznam', l.name) || '').trim();
+        if (n) { l.name = n; save(); render(); }
+        break;
+      }
+      case 'dellist': {
+        const l = listById(b.dataset.lid); if (!l) break;
+        if (confirm('Smazat seznam „' + l.name + '“? Položky zůstanou, jen bez seznamu.')) {
+          db.lists = db.lists.filter(x => x.id !== l.id);
+          db.items.forEach(i => { if (i.list === l.id) i.list = ''; });
+          save(); render();
+        }
+        break;
+      }
+      case 'export': exportData(); break;
+      case 'purge': {
+        const old = db.items.filter(i => i.done && i.doneAt && diffDays(isoOf(i.doneAt), today()) > 30);
+        if (old.length && confirm('Smazat ' + old.length + ' hotových položek starších 30 dní?')) {
+          const ids = new Set(old.map(i => i.id));
+          db.items = db.items.filter(i => !ids.has(i.id)); save(); render(); toast('Uklizeno');
+        }
+        break;
+      }
+    }
+  });
+
+  function curDetail() { const r = route(); return r.name === 'detail' ? byId(r.arg) : null; }
+
+  document.addEventListener('input', e => {
+    const t = e.target;
+    if (t.id === 'q') { searchQ = t.value; const norm = s => (s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, ''); $('#results').innerHTML = resultsHTML(norm(searchQ.trim()), norm); return; }
+    const d = curDetail(); if (!d) return;
+    if (t.dataset.field === 'title' || t.dataset.field === 'note' || t.dataset.field === 'tag') {
+      d[t.dataset.field] = t.dataset.field === 'title' ? t.value.replace(/\n/g, ' ') : t.value;
+      d.updated = Date.now(); save();
+      if (t.classList.contains('title-input')) autosize();
+    } else if (t.dataset.step) {
+      const s = d.steps.find(x => x.id === t.dataset.step); if (s) { s.t = t.value; save(); }
+    }
+  });
+
+  document.addEventListener('change', e => {
+    const t = e.target;
+    if (t.dataset.setting) {
+      db.settings[t.dataset.setting] = t.dataset.setting === 'ahead' ? Number(t.value) : t.value;
+      save(); applyTheme(); render(); return;
+    }
+    if (t.id === 'importFile') { importData(t.files[0]); return; }
+    const d = curDetail(); if (!d) return;
+    const f = t.dataset.field;
+    if (f === 'type' || f === 'due' || f === 'time' || f === 'repeat' || f === 'list') {
+      d[f] = t.value;
+      if (f === 'type' && t.value === 'napad') { d.repeat = ''; }
+      if (f === 'repeat' && t.value && !d.due) d.due = today();
+      d.updated = Date.now(); save(); render();
+    }
+  });
+
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Enter' && e.target.id === 'newStep') {
+      e.preventDefault();
+      const v = e.target.value.trim(); const d = curDetail();
+      e.target.value = '';
+      if (v && d) { d.steps.push({ id: uid(), t: v, done: false }); save(); render(); const n = $('#newStep'); if (n) n.focus(); }
+    } else if (e.key === 'Enter' && e.target.classList.contains('title-input')) {
+      e.preventDefault(); e.target.blur();
+    }
+  });
+  document.addEventListener('focusout', e => {
+    if (e.target.id === 'newStep') {
+      const v = e.target.value.trim(); const d = curDetail();
+      if (v && d) { d.steps.push({ id: uid(), t: v, done: false }); save(); setTimeout(render, 0); }
+    }
+  });
+
+  $('#btnAdd').addEventListener('click', () => openSheet());
+
+  /* ---------- Záloha ---------- */
+  function exportData() {
+    const blob = new Blob([JSON.stringify({ app: 'ukoly', version: 1, exported: new Date().toISOString(), data: db }, null, 2)], { type: 'application/json' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'ukoly-zaloha-' + today() + '.json';
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+  }
+  function importData(file) {
+    if (!file) return;
+    const r = new FileReader();
+    r.onload = () => {
+      try {
+        const j = JSON.parse(r.result);
+        const d = j.data || j;
+        if (!Array.isArray(d.items)) throw new Error('Chybí položky');
+        if (!confirm('Nahradit současná data zálohou (' + d.items.length + ' položek)?')) return;
+        db = { items: d.items, lists: Array.isArray(d.lists) ? d.lists : defaults().lists, settings: Object.assign(defaults().settings, d.settings || {}) };
+        save(); applyTheme(); render(); toast('Záloha obnovena');
+      } catch (err) { toast('Soubor se nepodařilo načíst'); }
+    };
+    r.readAsText(file);
+  }
+
+  /* ---------- Vzhled ---------- */
+  const mq = window.matchMedia('(prefers-color-scheme: dark)');
+  function applyTheme() {
+    const t = db.settings.theme === 'auto' ? (mq.matches ? 'dark' : 'light') : db.settings.theme;
+    document.documentElement.dataset.theme = t;
+    document.querySelectorAll('meta[name="theme-color"]').forEach(m => m.setAttribute('content', t === 'dark' ? '#121212' : '#F7F7F5'));
+  }
+  if (mq.addEventListener) mq.addEventListener('change', applyTheme);
+
+  /* ---------- Start ---------- */
+  window.addEventListener('hashchange', render);
+  window.addEventListener('storage', e => { if (e.key === KEY) { db = load(); render(); } });
+  // po půlnoci / návratu do aplikace přepočítat „Dnes“
+  let lastDay = today();
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && today() !== lastDay) { lastDay = today(); render(); } });
+
+  applyTheme();
+  render();
+
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
+  }
+})();
