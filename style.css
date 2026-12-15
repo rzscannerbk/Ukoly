@@ -351,3 +351,9 @@ textarea.inp { height: 72px; padding: 10px 14px; font-size: 16px; resize: none; 
 /* Při psaní (otevřená klávesnice) schovat pevná spodní tlačítka */
 body.typing .footbar { display: none; }
 body.typing .view.has-foot { padding-bottom: 24px; }
+/* Kompaktní hlavička – text těsně pod stavovým řádkem */
+.topbar { padding-top: calc(var(--safe-t) + 2px); }
+.topbar .head { padding-top: 0; padding-bottom: 8px; gap: 2px; }
+.topbar .head-top { min-height: 36px; }
+.topbar .head-top .icon-btn { height: 36px; }
+.topbar .head-top .back { height: 36px; }
