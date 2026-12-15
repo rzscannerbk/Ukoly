@@ -357,3 +357,5 @@ body.typing .view.has-foot { padding-bottom: 24px; }
 .topbar .head-top { min-height: 36px; }
 .topbar .head-top .icon-btn { height: 36px; }
 .topbar .head-top .back { height: 36px; }
+/* Safe area u iPhonu s Dynamic Islandem má rezervu – text může jít o kousek výš */
+.topbar { padding-top: max(4px, calc(var(--safe-t) - 10px)); }

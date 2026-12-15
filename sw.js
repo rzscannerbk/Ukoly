@@ -1,5 +1,5 @@
 /* Service worker – offline běh. Při každé změně souborů zvyš VERZE. */
-const VERZE = 'ukoly-v1.4.2';
+const VERZE = 'ukoly-v1.4.3';
 const SOUBORY = [
   './',
   './index.html',
@@ -27,7 +27,7 @@ self.addEventListener('activate', e => {
 self.addEventListener('fetch', e => {
   if (e.request.method !== 'GET' || new URL(e.request.url).origin !== location.origin) return;
   e.respondWith(
-    fetch(e.request)
+    fetch(e.request, { cache: 'no-cache' })   // vždy ověřit na serveru – obejde 10min mezipaměť GitHub Pages
       .then(res => {
         const kopie = res.clone();
         caches.open(VERZE).then(c => c.put(e.request, kopie));
