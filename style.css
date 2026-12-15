@@ -276,3 +276,43 @@ textarea.inp { height: 72px; padding: 10px 14px; font-size: 16px; resize: none; 
 .cal-cell.late span { color: var(--danger); font-weight: 600; }
 .cal-cell.sel span { background: var(--accent); color: var(--accent-text); font-weight: 700; box-shadow: none; }
 .cal-cell:active { background: var(--soft); }
+
+/* Ikona typu před položkou */
+.tico { width: 34px; height: 34px; border-radius: 10px; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; background: var(--accent-soft); color: var(--accent); }
+.tico svg { width: 20px; height: 20px; }
+.tico.povinnost { background: var(--danger-soft); color: var(--danger); }
+.tico.napad { background: var(--warn-soft); color: var(--idea); }
+.tico.done { background: var(--soft); color: var(--done); }
+
+/* Swipe: doprava = splněno, doleva = smazat */
+.sw { position: relative; overflow: hidden; }
+.sw > .row { position: relative; z-index: 1; background: var(--card); touch-action: pan-y; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.sw-bg { position: absolute; inset: 0; display: none; align-items: center; gap: 8px; padding: 0 22px; font-size: 15px; font-weight: 600; color: #fff; }
+.sw-bg svg { width: 20px; height: 20px; stroke-width: 2.5; }
+.sw-r { background: #8FB89D; justify-content: flex-start; }
+.sw-l { background: #D99A94; justify-content: flex-end; }
+.sw.dir-r .sw-r, .sw.dir-l .sw-l { display: flex; }
+.sw.armed .sw-r { background: #1F7A3D; }
+.sw.armed .sw-l { background: #B42318; }
+.sw-confirm { display: grid; grid-template-columns: 1fr auto auto; grid-template-rows: auto auto; column-gap: 8px; align-items: center; padding: 8px 12px 8px 16px; min-height: 60px; animation: fade .15s; }
+.sw-confirm.done { background: var(--ok-soft); }
+.sw-confirm.del { background: var(--danger-soft); }
+.sw-q { font-size: 16px; font-weight: 700; grid-column: 1; grid-row: 1; }
+.sw-confirm.done .sw-q { color: var(--ok); }
+.sw-confirm.del .sw-q { color: var(--danger); }
+.sw-t { font-size: 13px; color: var(--muted); grid-column: 1; grid-row: 2; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sw-no, .sw-yes { grid-row: 1 / span 2; height: 44px; padding: 0 16px; border-radius: 12px; border: none; font-size: 15px; font-weight: 600; }
+.sw-no { background: var(--card); color: var(--text); }
+.sw-yes { background: var(--ok); color: #fff; }
+.sw-confirm.del .sw-yes { background: var(--danger); }
+:root[data-theme="dark"] .sw-yes { color: #0E1020; }
+
+/* Odkazy v poznámkách */
+.lnk { display: inline-flex; align-items: center; gap: 8px; max-width: 100%; vertical-align: middle; margin: 2px 0; padding: 6px 12px 6px 10px; border-radius: 12px; background: var(--accent-soft); color: var(--accent); text-decoration: none; line-height: 1.25; }
+.lnk svg { width: 18px; height: 18px; }
+.lnk span { display: flex; flex-direction: column; min-width: 0; }
+.lnk b { font-weight: 600; font-size: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lnk small { font-size: 12px; color: var(--muted); }
+.note-view { font-size: 16px; line-height: 1.5; white-space: pre-line; overflow-wrap: anywhere; min-height: 24px; cursor: text; }
+.note-edit { border: none; background: none; color: var(--accent); font-size: 13px; font-weight: 600; text-transform: none; letter-spacing: 0; padding: 0; min-height: 28px; }
+.idea p .lnk { margin-top: 4px; }
