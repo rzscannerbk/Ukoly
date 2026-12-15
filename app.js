@@ -3,7 +3,7 @@
   'use strict';
 
   const KEY = 'ukoly.v1';
-  const APP_VERSION = '1.6.0';
+  const APP_VERSION = '1.6.1';
   const LIST_COLORS = ['#2F5BEA', '#0E7C66', '#7A4BD1', '#C2410C', '#B42318', '#0369A1', '#4D7C0F', '#9D174D'];
   const REPEATS = [
     ['', 'Neopakovat'], ['1d', 'Každý den'], ['1w', 'Každý týden'], ['2w', 'Každé 2 týdny'],
@@ -823,9 +823,10 @@
     let title = t.replace(/\s+/g, ' ').trim().replace(/^[,.;:-]+\s*|\s*[,;:-]+$/g, '');
     r.title = title ? title[0].toUpperCase() + title.slice(1) : '';
     if (r.repeat && !r.due) r.due = r.repeatDays ? nextDue({ due: addDays(td, -1), repeat: '1w', repeatDays: r.repeatDays }) : td;
-    if (r.tag) { const ex = allTags().find(x => normTxt(x) === normTxt(r.tag)); r.tag = ex || (r.tag[0].toUpperCase() + r.tag.slice(1)); }
+    const nk = x => normTxt(x).replace(/\s+/g, '');
+    if (r.tag) { const ex = allTags().find(x => nk(x) === nk(r.tag)); r.tag = ex || (r.tag[0].toUpperCase() + r.tag.slice(1)); }
     if (r.listName) {
-      const l = db.lists.find(x => normTxt(x.name) === normTxt(r.listName)) || db.lists.find(x => normTxt(x.name).startsWith(normTxt(r.listName)));
+      const l = db.lists.find(x => nk(x.name) === nk(r.listName)) || db.lists.find(x => nk(x.name).startsWith(nk(r.listName)));
       r.list = l ? l.id : ''; r.listLabel = l ? l.name : r.listName[0].toUpperCase() + r.listName.slice(1); r.newList = !l;
     }
     if (r.due) r.found.push([IC.cal, (diffDays(td, r.due) <= 1 && diffDays(td, r.due) >= 0 ? dueLabel(r.due) + ' · ' : '') + fmtShort(r.due), 'blue']);
@@ -885,6 +886,11 @@
         '<div class="sheet-head"><h2 id="shTitle" class="sheet-h ' + st.type + '">' + TYPE_IC[st.type] + (st.convertId ? 'Převést na úkol' : NOVY[st.type]) + '</h2>' +
         '<button type="button" class="back" data-s="close" style="padding:0">Zrušit</button></div>' +
         '<div><label class="lbl" for="shName">' + (isIdea ? 'Co tě napadlo' : st.type === 'povinnost' ? 'Jaká povinnost' : 'Co je potřeba udělat') + '</label><input id="shName" class="inp" value="' + esc(st.title) + '" autocomplete="off" enterkeyhint="done" placeholder="např. zítra v 9 zavolat #dům !">' +
+        '<div class="qbar" role="toolbar" aria-label="Vložit do textu">' +
+        '<button type="button" class="qb" data-ins="#"><b>#</b>štítek</button>' +
+        '<button type="button" class="qb" data-ins="@"><b>@</b>seznam</button>' +
+        '<button type="button" class="qb imp" data-ins="!"><b>!</b>důležité</button></div>' +
+        '<div id="qsug" class="qsug"></div>' +
         '<div id="smartBox" class="smart-box">' + smartHTML(parseSmart(st.title)) + '</div></div>' +
         (isIdea ? '' : '<div><span class="lbl">Kdy</span><div class="chips wrap">' + whenOpts.map(w => '<button type="button" class="chip blue' + (st.when === w[0] ? ' on' : '') + '" data-s="when" data-v="' + w[0] + '">' + w[1] + '</button>').join('') + '</div>' +
           (st.when === 'datum' ? '<label class="sr" for="shDate">Datum</label><input id="shDate" type="date" class="inp" style="margin-top:10px" value="' + st.date + '">' : '') + '</div>') +
@@ -935,7 +941,50 @@
       }
       save(); close(); render();
     }
+    /* Vkládání #, @, ! bez zavření klávesnice */
+    const keepFocus = e => { if (e.target.closest('[data-ins], [data-insv]')) e.preventDefault(); };
+    root.onpointerdown = keepFocus;
+    root.onmousedown = keepFocus;
+    const TOKEN = /(^|\s)([#@])([\p{L}\p{N}_-]*)$/u;
+    function refreshSmart() {
+      const inp = $('#shName'); if (!inp) return;
+      const box = $('#smartBox'); if (box) box.innerHTML = smartHTML(parseSmart(inp.value));
+      const sug = $('#qsug'); if (!sug) return;
+      const m = inp.value.slice(0, inp.selectionStart).match(TOKEN);
+      if (!m) { sug.innerHTML = ''; return; }
+      const nk = x => normTxt(x).replace(/\s+/g, '');
+      const pool = m[2] === '#' ? allTags() : db.lists.map(l => l.name);
+      const opts = pool.filter(x => nk(x).startsWith(nk(m[3]))).slice(0, 10);
+      sug.innerHTML = opts.length
+        ? opts.map(o => '<button type="button" class="chip sm" data-insv="' + esc(o) + '">' + (m[2] === '#' ? IC.tag : IC.list) + esc(o) + '</button>').join('')
+        : '<span class="qhint">' + (m[2] === '#' ? 'Napiš nový štítek – uloží se' : 'Napiš název – nový seznam se založí') + '</span>';
+    }
+    function insertAtCursor(txt) {
+      const inp = $('#shName'); if (!inp) return;
+      const p = inp.selectionStart ?? inp.value.length, before = inp.value.slice(0, p), after = inp.value.slice(inp.selectionEnd ?? p);
+      const sp = before && !/\s$/.test(before) ? ' ' : '';
+      inp.value = before + sp + txt + after;
+      const c = (before + sp + txt).length;
+      inp.focus(); inp.setSelectionRange(c, c);
+      st.title = inp.value; refreshSmart();
+    }
+    function completeToken(name) {
+      const inp = $('#shName'); if (!inp) return;
+      const p = inp.selectionStart ?? inp.value.length, before = inp.value.slice(0, p), after = inp.value.slice(p);
+      const m = before.match(TOKEN); if (!m) return;
+      const head = before.slice(0, before.length - m[2].length - m[3].length);
+      const ins = m[2] + name.replace(/\s+/g, '') + ' ';
+      inp.value = head + ins + after.replace(/^\s+/, '');
+      const c = (head + ins).length;
+      inp.focus(); inp.setSelectionRange(c, c);
+      st.title = inp.value; refreshSmart();
+    }
+    root.onkeyup = e => { if (e.target.id === 'shName') refreshSmart(); };
     root.onclick = e => {
+      const ins = e.target.closest('[data-ins]');
+      if (ins) { insertAtCursor(ins.dataset.ins === '!' ? '! ' : ins.dataset.ins); return; }
+      const insv = e.target.closest('[data-insv]');
+      if (insv) { completeToken(insv.dataset.insv); return; }
       const b = e.target.closest('[data-s]'); if (!b) return;
       const a = b.dataset.s;
       if (a === 'close') return close();
@@ -952,7 +1001,7 @@
       draw(false);
     };
     root.oninput = e => {
-      if (e.target.id === 'shName') { const box = $('#smartBox'); if (box) box.innerHTML = smartHTML(parseSmart(e.target.value)); }
+      if (e.target.id === 'shName') refreshSmart();
       if (e.target.id === 'shTag') { const box = $('#tagSugSh'); if (box) box.innerHTML = tagSuggest(e.target.value, 'data-s="tagpick"'); }
     };
     root.onchange = e => {

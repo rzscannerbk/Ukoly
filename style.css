@@ -442,3 +442,14 @@ input[type="date"].inp::-webkit-date-and-time-value, input[type="time"].inp::-we
 .sw.dragging > .row { border-radius: 14px; }
 body.drag-active, body.drag-active * { user-select: none; -webkit-user-select: none; cursor: grabbing; }
 .sheet > * { flex-shrink: 0; }
+
+/* Lišta pod názvem: # @ ! */
+.qbar { display: flex; gap: 8px; margin-top: 10px; }
+.qb { flex: 1; height: 40px; border-radius: 11px; border: 1px solid var(--chip-border); background: var(--bg); color: var(--text); font-size: 14px; font-weight: 500; display: flex; align-items: center; justify-content: center; gap: 6px; }
+.qb b { font-size: 19px; font-weight: 800; color: var(--accent); line-height: 1; }
+.qb.imp b { color: var(--danger); }
+.qb:active { background: var(--soft); }
+.qsug:empty { display: none; }
+.qsug { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.qsug .chip.sm svg { color: var(--accent); }
+.qhint { font-size: 13px; color: var(--muted); padding: 4px 2px; }
