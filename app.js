@@ -3,7 +3,7 @@
   'use strict';
 
   const KEY = 'ukoly.v1';
-  const APP_VERSION = '1.5.1';
+  const APP_VERSION = '1.5.2';
   const LIST_COLORS = ['#2F5BEA', '#0E7C66', '#7A4BD1', '#C2410C', '#B42318', '#0369A1', '#4D7C0F', '#9D174D'];
   const REPEATS = [
     ['', 'Neopakovat'], ['1d', 'Každý den'], ['1w', 'Každý týden'], ['2w', 'Každé 2 týdny'],
@@ -810,7 +810,7 @@
       case 'more': doneLimit += 30; render(); break;
       case 'editnote': noteEditing = true; render(); { const n = $('#dNote'); if (n) { n.focus(); n.setSelectionRange(n.value.length, n.value.length); } } break;
       case 'swyes': if (b.dataset.k === 'del') deleteItem(id, true); else toggleDone(id); break;
-      case 'swno': render(); break;
+      case 'swno': swBack(b.closest('.sw'), b.dataset.dir === 'l' ? -1 : 1); break;
       case 'swdel': deleteItem(id, true); break;
       case 'swpost': postpone(id); break;
       case 'swconv': render(); if (it) openSheet({ type: 'ukol', title: it.title, note: it.note, list: it.list, tag: it.tag, convertId: it.id }); break;
@@ -908,6 +908,7 @@
   document.addEventListener('pointercancel', swEnd);
   function swConfirm(wrap, kind) {
     const it = byId(wrap.dataset.id); if (!it) return;
+    wrap._orig = wrap.innerHTML;          // původní řádek – pro návrat po zrušení
     if (kind === 'del') {
       // doleva: rovnou dvě akce bez dalšího potvrzování (Zpět je v oznámení)
       wrap.classList.remove('swiping', 'dir-r', 'dir-l', 'armed');
@@ -915,15 +916,31 @@
         ? '<button type="button" class="sw-act conv" data-act="swconv" data-id="' + it.id + '">' + IC.task + 'Převést na úkol</button>'
         : '<button type="button" class="sw-act post" data-act="swpost" data-id="' + it.id + '">' + IC.cal + 'Odložit o den</button>';
       wrap.innerHTML = '<div class="sw-actions" role="group" aria-label="Akce pro ' + esc(it.title) + '">' +
-        '<button type="button" class="sw-cancel" data-act="swno" aria-label="Zrušit">' + IC.x + '</button>' + second +
+        '<button type="button" class="sw-cancel" data-act="swno" data-dir="l" aria-label="Zrušit">' + IC.x + '</button>' + second +
         '<button type="button" class="sw-act del" data-act="swdel" data-id="' + it.id + '">' + IC.trash + 'Smazat</button></div>';
       return;
     }
     const q = kind === 'del' ? 'Smazat?' : it.done ? 'Vrátit mezi nehotové?' : (it.type === 'napad' ? 'Splněno? (nápad se archivuje)' : 'Splněno?');
     wrap.classList.remove('swiping', 'dir-r', 'dir-l', 'armed');
     wrap.innerHTML = '<div class="sw-confirm ' + kind + '" role="alertdialog" aria-label="' + q + '"><span class="sw-q">' + q + '</span><span class="sw-t">' + esc(it.title) + '</span>' +
-      '<button type="button" class="sw-no" data-act="swno">Ne</button>' +
+      '<button type="button" class="sw-no" data-act="swno" data-dir="r">Ne</button>' +
       '<button type="button" class="sw-yes" data-act="swyes" data-k="' + kind + '" data-id="' + it.id + '">' + (kind === 'del' ? 'Smazat' : 'Ano') + '</button></div>';
+  }
+
+  /* Zrušení: položka přijede zpátky z té strany, kam odjela */
+  function swBack(wrap, dir) {
+    if (!wrap || !wrap._orig) { render(); return; }
+    wrap.innerHTML = wrap._orig;
+    const row = wrap.querySelector('.row');
+    if (!row) return;
+    const w = wrap.offsetWidth;
+    wrap.classList.add(dir < 0 ? 'dir-l' : 'dir-r');
+    row.style.transition = 'none';
+    row.style.transform = 'translateX(' + (dir * w) + 'px)';
+    void row.offsetWidth;                 // vynutit vykreslení výchozí pozice
+    row.style.transition = 'transform .28s cubic-bezier(.2,.8,.3,1)';
+    row.style.transform = 'translateX(0)';
+    setTimeout(() => { wrap.classList.remove('dir-l', 'dir-r', 'armed', 'swiping'); row.style.transition = ''; row.style.transform = ''; }, 300);
   }
 
   function calShift(k) {
