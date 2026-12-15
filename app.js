@@ -3,7 +3,7 @@
   'use strict';
 
   const KEY = 'ukoly.v1';
-  const APP_VERSION = '1.4.0';
+  const APP_VERSION = '1.4.1';
   const LIST_COLORS = ['#2F5BEA', '#0E7C66', '#7A4BD1', '#C2410C', '#B42318', '#0369A1', '#4D7C0F', '#9D174D'];
   const REPEATS = [
     ['', 'Neopakovat'], ['1d', 'Každý den'], ['1w', 'Každý týden'], ['2w', 'Každé 2 týdny'],
@@ -586,11 +586,9 @@
     if (it.repeat && !it.due) html += '<div class="empty" style="padding:0 8px;color:var(--warn)">Pro opakování nastav termín – od něj se počítá další.</div>';
 
     const sd = it.steps.filter(s => s.done).length;
-    html += '<section class="card"><h2 class="card-title"><span>Kroky' + (it.steps.length ? ' · ' + sd + '/' + it.steps.length : '') + '</span></h2>' +
-      it.steps.map(s => '<div class="row' + (s.done ? ' done' : '') + '"><button type="button" class="check sq' + (s.done ? ' on' : '') + '" data-act="step" data-sid="' + s.id + '" aria-label="' + (s.done ? 'Krok nehotový' : 'Krok hotový') + '"><i>' + IC.check + '</i></button>' +
-        '<label class="sr" for="s_' + s.id + '">Krok</label><input id="s_' + s.id + '" class="step-input" data-step="' + s.id + '" value="' + esc(s.t) + '">' +
-        '<button type="button" class="icon-btn" data-act="stepdel" data-sid="' + s.id + '" aria-label="Smazat krok" style="width:36px;height:36px;color:var(--muted)">' + IC.x + '</button></div>').join('') +
-      '<div class="row"><span class="check sq" aria-hidden="true" style="opacity:.5"><i></i></span><label class="sr" for="newStep">Nový krok</label><input id="newStep" class="step-input" placeholder="Přidat krok" enterkeyhint="done"></div></section>';
+    html += '<section class="card"><h2 class="card-title"><span id="stepsTitle">' + stepsTitle(it) + '</span></h2>' +
+      it.steps.map(stepRowHTML).join('') +
+      '<div class="row" id="newStepRow"><span class="check sq" aria-hidden="true" style="opacity:.5"><i></i></span><label class="sr" for="newStep">Nový krok</label><input id="newStep" class="step-input" placeholder="Přidat krok" enterkeyhint="enter" autocomplete="off"></div></section>';
 
     if (it.note && !noteEditing) {
       html += '<section class="card" style="padding:14px 16px"><div class="card-title" style="padding:0 0 6px"><span>Poznámka</span><button type="button" class="note-edit" data-act="editnote">Upravit</button></div>' +
@@ -610,6 +608,26 @@
     }
     html += '</div>';
     return html;
+  }
+  function stepsTitle(it) {
+    return 'Kroky' + (it.steps.length ? ' · ' + it.steps.filter(s => s.done).length + '/' + it.steps.length : '');
+  }
+  function stepRowHTML(s) {
+    return '<div class="row' + (s.done ? ' done' : '') + '"><button type="button" class="check sq' + (s.done ? ' on' : '') + '" data-act="step" data-sid="' + s.id + '" aria-label="' + (s.done ? 'Krok nehotový' : 'Krok hotový') + '"><i>' + IC.check + '</i></button>' +
+      '<label class="sr" for="s_' + s.id + '">Krok</label><input id="s_' + s.id + '" class="step-input" data-step="' + s.id + '" value="' + esc(s.t) + '" enterkeyhint="enter" autocomplete="off">' +
+      '<button type="button" class="icon-btn" data-act="stepdel" data-sid="' + s.id + '" aria-label="Smazat krok" style="width:36px;height:36px;color:var(--muted)">' + IC.x + '</button></div>';
+  }
+  /* Přidá krok bez překreslení celé stránky – klávesnice zůstane otevřená */
+  function addStep(input) {
+    const v = input.value.trim(); const d = curDetail();
+    if (!v || !d) return false;
+    const st = { id: uid(), t: v, done: false };
+    d.steps.push(st); d.updated = Date.now(); save();
+    input.value = '';
+    const row = $('#newStepRow');
+    if (row) row.insertAdjacentHTML('beforebegin', stepRowHTML(st));
+    const t = $('#stepsTitle'); if (t) t.textContent = stepsTitle(d);
+    return true;
   }
   function field(icon, label, forId, control) {
     return '<div class="field">' + icon + '<label for="' + forId + '">' + label + '</label>' + control + '</div>';
@@ -950,19 +968,20 @@
   document.addEventListener('keydown', e => {
     if (e.key === 'Enter' && e.target.id === 'newStep') {
       e.preventDefault();
-      const v = e.target.value.trim(); const d = curDetail();
-      e.target.value = '';
-      if (v && d) { d.steps.push({ id: uid(), t: v, done: false }); save(); render(); const n = $('#newStep'); if (n) n.focus(); }
+      if (addStep(e.target)) e.target.scrollIntoView({ block: 'nearest' });
+      else e.target.blur();          // prázdný řádek + Enter = konec psaní
+    } else if (e.key === 'Enter' && e.target.dataset && e.target.dataset.step) {
+      e.preventDefault();            // Enter v existujícím kroku = skok na další
+      const rows = [...document.querySelectorAll('.step-input')];
+      const next = rows[rows.indexOf(e.target) + 1];
+      if (next) next.focus();
     } else if (e.key === 'Enter' && e.target.classList.contains('title-input')) {
       e.preventDefault(); e.target.blur();
     }
   });
   document.addEventListener('focusout', e => {
     if (e.target.id === 'dNote' && noteEditing) { noteEditing = false; setTimeout(() => { if (route().name === 'detail' && document.activeElement.id !== 'dNote') render(); }, 150); }
-    if (e.target.id === 'newStep') {
-      const v = e.target.value.trim(); const d = curDetail();
-      if (v && d) { d.steps.push({ id: uid(), t: v, done: false }); save(); setTimeout(render, 0); }
-    }
+    if (e.target.id === 'newStep') addStep(e.target);
   });
 
   /* Formulář drží v viditelné části obrazovky i s otevřenou klávesnicí (iOS) */
@@ -1039,6 +1058,9 @@
 
   /* ---------- Start ---------- */
   window.addEventListener('hashchange', render);
+  const isTyping = el => el && el.matches && el.matches('#view input:not([type="date"]):not([type="time"]):not([type="file"]), #view textarea');
+  document.addEventListener('focusin', e => { if (isTyping(e.target)) document.body.classList.add('typing'); });
+  document.addEventListener('focusout', () => setTimeout(() => { if (!isTyping(document.activeElement)) document.body.classList.remove('typing'); }, 50));
   window.addEventListener('scroll', () => document.body.classList.toggle('scrolled', window.scrollY > 4), { passive: true });
   window.addEventListener('storage', e => { if (e.key === KEY) { db = load(); render(); } });
   // po půlnoci / návratu do aplikace přepočítat „Dnes“

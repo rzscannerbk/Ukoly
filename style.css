@@ -348,3 +348,6 @@ textarea.inp { height: 72px; padding: 10px 14px; font-size: 16px; resize: none; 
 .sug-lbl { display: block; font-size: 12px; font-weight: 600; color: var(--muted); margin: 0 0 6px; text-transform: uppercase; letter-spacing: .05em; }
 .chip.sm { height: 34px; padding: 0 12px; font-size: 14px; gap: 6px; }
 .chip.sm svg { width: 14px; height: 14px; color: var(--idea); }
+/* Při psaní (otevřená klávesnice) schovat pevná spodní tlačítka */
+body.typing .footbar { display: none; }
+body.typing .view.has-foot { padding-bottom: 24px; }
