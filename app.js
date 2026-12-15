@@ -3,7 +3,7 @@
   'use strict';
 
   const KEY = 'ukoly.v1';
-  const APP_VERSION = '1.6.1';
+  const APP_VERSION = '1.6.2';
   const LIST_COLORS = ['#2F5BEA', '#0E7C66', '#7A4BD1', '#C2410C', '#B42318', '#0369A1', '#4D7C0F', '#9D174D'];
   const REPEATS = [
     ['', 'Neopakovat'], ['1d', 'Každý den'], ['1w', 'Každý týden'], ['2w', 'Každé 2 týdny'],
@@ -1107,7 +1107,7 @@
   document.addEventListener('pointermove', e => {
     if (!sw || e.pointerId !== sw.pid) return;
     const dx = e.clientX - sw.x, dy = e.clientY - sw.y;
-    if (sw.drag) { e.preventDefault(); dragMove(e.clientY); return; }
+    if (sw.drag) { e.preventDefault(); if (!sw.touch) dragMove(e.clientY); return; }
     if (sw.lp && (Math.abs(dx) > 8 || Math.abs(dy) > 8)) { clearTimeout(sw.lp); sw.lp = null; }
     if (sw.lock === null) {
       if (Math.abs(dx) > 10 && Math.abs(dx) > Math.abs(dy) * 1.2) {
@@ -1126,6 +1126,7 @@
   }, { passive: false });
   function swEnd(e) {
     if (!sw || (e && e.pointerId !== sw.pid)) return;
+    if (sw.drag && sw.touch && e && e.type === 'pointercancel') return;   // iOS: dál vede dotyk
     const s = sw; sw = null;
     if (s.lp) clearTimeout(s.lp);
     if (s.drag) { dragEnd(s); return; }
@@ -1186,7 +1187,19 @@
     s.wrap.style.transform = '';
     setTimeout(() => { save(); render(); }, 150);
   }
-  document.addEventListener('touchmove', e => { if (sw && sw.drag) e.preventDefault(); }, { passive: false });
+  /* Dotyk (iPhone): po podržení vede přetahování přímo prst a stránka se neposouvá */
+  document.addEventListener('touchstart', e => { if (sw) sw.touch = true; }, { passive: true });
+  document.addEventListener('touchmove', e => {
+    if (!sw) return;
+    if (sw.drag) { e.preventDefault(); dragMove(e.touches[0].clientY); return; }
+    if (sw.lp) {   // pohyb před podržením = obyčejné posouvání
+      const t = e.touches[0];
+      if (Math.abs(t.clientX - sw.x) > 8 || Math.abs(t.clientY - sw.y) > 8) { clearTimeout(sw.lp); sw.lp = null; }
+    }
+  }, { passive: false });
+  const touchEnd = () => { if (sw && sw.drag) { const s = sw; sw = null; dragEnd(s); } };
+  document.addEventListener('touchend', touchEnd);
+  document.addEventListener('touchcancel', touchEnd);
   document.addEventListener('contextmenu', e => { if (e.target.closest && e.target.closest('.sw')) e.preventDefault(); });
 
   function swConfirm(wrap, kind) {
