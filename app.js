@@ -3,7 +3,7 @@
   'use strict';
 
   const KEY = 'ukoly.v1';
-  const APP_VERSION = '1.4.3';
+  const APP_VERSION = '1.5.0';
   const LIST_COLORS = ['#2F5BEA', '#0E7C66', '#7A4BD1', '#C2410C', '#B42318', '#0369A1', '#4D7C0F', '#9D174D'];
   const REPEATS = [
     ['', 'Neopakovat'], ['1d', 'Každý den'], ['1w', 'Každý týden'], ['2w', 'Každé 2 týdny'],
@@ -1069,6 +1069,14 @@
 
   applyTheme();
   render();
+  /* Úvodní animace – 2 sekundy, dole číslo verze */
+  (function splash() {
+    const sp = $('#splash'); if (!sp) return;
+    $('#splashVer').textContent = 'verze ' + APP_VERSION;
+    setTimeout(() => sp.classList.add('out'), 1700);
+    setTimeout(() => sp.remove(), 2000);
+    sp.addEventListener('click', () => sp.remove());
+  })();
   if (!db.settings.swipeTip && db.items.length) {
     db.settings.swipeTip = true; save();
     setTimeout(() => toast('Tip: položku přejeď doprava = splněno, doleva = smazat'), 800);
