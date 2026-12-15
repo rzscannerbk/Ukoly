@@ -3,7 +3,7 @@
   'use strict';
 
   const KEY = 'ukoly.v1';
-  const APP_VERSION = '1.5.0';
+  const APP_VERSION = '1.5.1';
   const LIST_COLORS = ['#2F5BEA', '#0E7C66', '#7A4BD1', '#C2410C', '#B42318', '#0369A1', '#4D7C0F', '#9D174D'];
   const REPEATS = [
     ['', 'Neopakovat'], ['1d', 'Každý den'], ['1w', 'Každý týden'], ['2w', 'Každé 2 týdny'],
@@ -811,6 +811,9 @@
       case 'editnote': noteEditing = true; render(); { const n = $('#dNote'); if (n) { n.focus(); n.setSelectionRange(n.value.length, n.value.length); } } break;
       case 'swyes': if (b.dataset.k === 'del') deleteItem(id, true); else toggleDone(id); break;
       case 'swno': render(); break;
+      case 'swdel': deleteItem(id, true); break;
+      case 'swpost': postpone(id); break;
+      case 'swconv': render(); if (it) openSheet({ type: 'ukol', title: it.title, note: it.note, list: it.list, tag: it.tag, convertId: it.id }); break;
       case 'histback': if (history.length > 1) history.back(); else location.hash = '#/dnes'; break;
       case 'tagpick': { const d = curDetail(); if (d) { d.tag = b.dataset.v; d.updated = Date.now(); save(); render(); } break; }
       case 'tlf': tlFilter = b.dataset.v; render(); break;
@@ -905,6 +908,17 @@
   document.addEventListener('pointercancel', swEnd);
   function swConfirm(wrap, kind) {
     const it = byId(wrap.dataset.id); if (!it) return;
+    if (kind === 'del') {
+      // doleva: rovnou dvě akce bez dalšího potvrzování (Zpět je v oznámení)
+      wrap.classList.remove('swiping', 'dir-r', 'dir-l', 'armed');
+      const second = it.done ? '' : it.type === 'napad'
+        ? '<button type="button" class="sw-act conv" data-act="swconv" data-id="' + it.id + '">' + IC.task + 'Převést na úkol</button>'
+        : '<button type="button" class="sw-act post" data-act="swpost" data-id="' + it.id + '">' + IC.cal + 'Odložit o den</button>';
+      wrap.innerHTML = '<div class="sw-actions" role="group" aria-label="Akce pro ' + esc(it.title) + '">' +
+        '<button type="button" class="sw-cancel" data-act="swno" aria-label="Zrušit">' + IC.x + '</button>' + second +
+        '<button type="button" class="sw-act del" data-act="swdel" data-id="' + it.id + '">' + IC.trash + 'Smazat</button></div>';
+      return;
+    }
     const q = kind === 'del' ? 'Smazat?' : it.done ? 'Vrátit mezi nehotové?' : (it.type === 'napad' ? 'Splněno? (nápad se archivuje)' : 'Splněno?');
     wrap.classList.remove('swiping', 'dir-r', 'dir-l', 'armed');
     wrap.innerHTML = '<div class="sw-confirm ' + kind + '" role="alertdialog" aria-label="' + q + '"><span class="sw-q">' + q + '</span><span class="sw-t">' + esc(it.title) + '</span>' +

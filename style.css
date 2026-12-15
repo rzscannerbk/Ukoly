@@ -379,3 +379,17 @@ body.typing .view.has-foot { padding-bottom: 24px; }
 @keyframes spPop { from { opacity: 0; transform: translateY(30px) scale(.5); } to { opacity: 1; transform: none; } }
 @keyframes spUp { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) { .sp-it, .sp-name, .sp-ver { animation-duration: .01s; } }
+
+/* Swipe doleva: dvě akce rovnou */
+.sw-actions { display: flex; align-items: stretch; gap: 8px; padding: 8px 12px; min-height: 64px; background: var(--danger-soft); animation: fade .15s; }
+.sw-cancel { width: 44px; border: none; border-radius: 12px; background: var(--card); color: var(--muted); display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+.sw-cancel svg { width: 20px; height: 20px; }
+.sw-act { flex: 1; min-height: 48px; border: none; border-radius: 12px; font-size: 15px; font-weight: 600; display: flex; align-items: center; justify-content: center; gap: 8px; padding: 0 10px; }
+.sw-act svg { width: 18px; height: 18px; }
+.sw-act.del { background: var(--danger); color: #fff; }
+.sw-act.post { background: var(--card); color: var(--text); }
+.sw-act.conv { background: var(--accent); color: var(--accent-text); }
+:root[data-theme="dark"] .sw-act.del { color: #1A0B0A; }
+.sw-act { white-space: nowrap; font-size: 15px; }
+.sw-act.post, .sw-act.conv { flex: 1.5; }
+.sw-act.del { flex: 1; }
