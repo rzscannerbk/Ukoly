@@ -404,3 +404,41 @@ body.typing .view.has-foot { padding-bottom: 24px; }
 input[type="date"].inp, input[type="time"].inp { -webkit-appearance: none; appearance: none; display: block; width: 100%; min-width: 0; max-width: 100%; text-align: left; line-height: 46px; }
 input[type="date"].inp::-webkit-date-and-time-value, input[type="time"].inp::-webkit-date-and-time-value { text-align: left; margin: 0; }
 .sheet > div { min-width: 0; }
+
+/* Důležité (!) */
+.tico { position: relative; }
+.imp-dot { position: absolute; top: -6px; right: -6px; width: 18px; height: 18px; border-radius: 9px; background: var(--danger); color: #fff; font-size: 12px; font-weight: 800; font-style: normal; display: flex; align-items: center; justify-content: center; box-shadow: 0 0 0 2px var(--card); }
+.row.imp { background: color-mix(in srgb, var(--danger-soft) 45%, var(--card)); }
+.sw > .row.imp { background: color-mix(in srgb, var(--danger-soft) 45%, var(--card)); }
+.row.imp .row-title { font-weight: 600; }
+.imp-t { color: var(--danger); font-weight: 600; }
+.imp-ic { width: 22px; height: 22px; border-radius: 11px; background: var(--danger); color: #fff; font-size: 13px; font-weight: 800; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; }
+.row-meta svg.mini { width: 12px; height: 12px; stroke-width: 2.4; vertical-align: -1px; margin-right: 3px; }
+
+/* Chytré psaní */
+.smart-box:empty { display: none; }
+.smart-box { margin-top: 10px; }
+.rchip { display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 10px; border-radius: 9px; font-size: 14px; font-weight: 500; }
+.rchip svg { width: 15px; height: 15px; }
+.rchip b { font-weight: 800; }
+.rchip.blue { background: var(--accent-soft); color: var(--accent); }
+.rchip.warn { background: var(--warn-soft); color: var(--warn); }
+.rchip.ok { background: var(--ok-soft); color: var(--ok); }
+.rchip.red { background: var(--danger-soft); color: var(--danger); }
+.smart-title { margin-top: 8px; background: var(--bg); border-radius: 12px; padding: 10px 14px; display: flex; flex-direction: column; gap: 2px; }
+.smart-title small { font-size: 12px; color: var(--muted); }
+.smart-title b { font-size: 16px; font-weight: 600; overflow-wrap: anywhere; }
+
+/* Opakování v konkrétní dny */
+.field-block { padding: 10px 16px 14px; border-bottom: 1px solid var(--line); }
+.field-block .lbl small { font-weight: 400; }
+.daypick { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
+.daypick button { height: 40px; border: none; border-radius: 12px; background: var(--soft); color: var(--text); font-size: 14px; font-weight: 500; }
+.daypick button.on { background: var(--accent); color: var(--accent-text); font-weight: 700; }
+.seg.two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+
+/* Ruční řazení */
+.sw.dragging { z-index: 30; position: relative; border-radius: 14px; box-shadow: 0 16px 36px rgba(0,0,0,0.22), 0 0 0 1px color-mix(in srgb, var(--accent) 35%, transparent); }
+.sw.dragging > .row { border-radius: 14px; }
+body.drag-active, body.drag-active * { user-select: none; -webkit-user-select: none; cursor: grabbing; }
+.sheet > * { flex-shrink: 0; }
