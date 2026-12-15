@@ -3,7 +3,7 @@
   'use strict';
 
   const KEY = 'ukoly.v1';
-  const APP_VERSION = '1.6.2';
+  const APP_VERSION = '1.6.3';
   const LIST_COLORS = ['#2F5BEA', '#0E7C66', '#7A4BD1', '#C2410C', '#B42318', '#0369A1', '#4D7C0F', '#9D174D'];
   const REPEATS = [
     ['', 'Neopakovat'], ['1d', 'Každý den'], ['1w', 'Každý týden'], ['2w', 'Každé 2 týdny'],
@@ -181,6 +181,8 @@
     if (bo) return 1;
     return 0;
   }
+  // nápady: důležité, pak ruční pořadí, pak nejnovější
+  function sortIdeas(a, b) { return (!!b.important - !!a.important) || ordCmp(a, b) || b.created - a.created; }
   function sortOpen(a, b) {
     return (!!b.important - !!a.important) || ordCmp(a, b) || (a.due || '9999').localeCompare(b.due || '9999') || (a.time || '99').localeCompare(b.time || '99') || a.created - b.created;
   }
@@ -399,7 +401,7 @@
     const ukolyDone = db.items.filter(i => i.type === 'ukol' && doneToday(i)).sort((a, b) => a.doneAt - b.doneAt);
     const povOpen = db.items.filter(i => i.type === 'povinnost' && !i.done && i.due && i.due <= ahead).sort(sortOpen);
     const povDone = db.items.filter(i => i.type === 'povinnost' && doneToday(i));
-    const ideas = db.items.filter(i => i.type === 'napad' && !i.done).sort((a, b) => b.created - a.created).slice(0, 3);
+    const ideas = db.items.filter(i => i.type === 'napad' && !i.done).sort(sortIdeas).slice(0, 3);
 
     const doneN = ukolyDone.length + povDone.length;
     const total = doneN + ukolyOpen.filter(i => i.due && i.due <= td).length + povOpen.filter(i => i.due <= td).length;
@@ -533,7 +535,7 @@
 
   /* ---------- Nápady ---------- */
   function vNapady() {
-    const all = db.items.filter(i => i.type === 'napad' && !i.done).sort((a, b) => b.created - a.created);
+    const all = db.items.filter(i => i.type === 'napad' && !i.done).sort(sortIdeas);
     const tags = [...new Set(all.map(i => i.tag).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'cs'));
     if (ideaTag && !tags.includes(ideaTag)) ideaTag = '';
     const shown = ideaTag ? all.filter(i => i.tag === ideaTag) : all;
