@@ -3,7 +3,7 @@
   'use strict';
 
   const KEY = 'ukoly.v1';
-  const APP_VERSION = '1.2.0';
+  const APP_VERSION = '1.2.1';
   const LIST_COLORS = ['#2F5BEA', '#0E7C66', '#7A4BD1', '#C2410C', '#B42318', '#0369A1', '#4D7C0F', '#9D174D'];
   const REPEATS = [
     ['', 'Neopakovat'], ['1d', 'Každý den'], ['1w', 'Každý týden'], ['2w', 'Každé 2 týdny'],
@@ -521,7 +521,8 @@
     const backLbl = { '#/dnes': 'Dnes', '#/timeline': 'Timeline', '#/kalendar': 'Kalendář', '#/napady': 'Nápady', '#/povinnosti': 'Povinnosti', '#/hotovo': 'Hotovo', '#/hledat': 'Hledat', '#/vice': 'Více' }[lastListHash] || 'Zpět';
     const isIdea = it.type === 'napad';
     const listName = it.list && listById(it.list) ? listById(it.list).name : '';
-    let html = '<div class="head-top"><button type="button" class="back" data-act="back">' + IC.back + backLbl + '</button></div>';
+    let html = '<div class="head-top"><button type="button" class="back" data-act="back">' + IC.back + backLbl + '</button>' +
+      '<span class="created">Vytvořeno ' + fmtShort(isoOf(it.created)) + ' ' + timeOf(it.created) + '</span></div>';
     html += '<div class="stack"><div style="padding:0 8px;display:flex;flex-direction:column;gap:10px">' +
       '<span class="type-pill ' + it.type + '">' + TYPES[it.type] + (listName ? ' · ' + esc(listName) : '') + (it.done ? ' · hotovo' : '') + '</span>' +
       '<label for="dTitle" class="sr">Název</label><textarea id="dTitle" class="title-input" rows="1" data-field="title">' + esc(it.title) + '</textarea></div>';
@@ -560,15 +561,13 @@
     html += '<div class="actions">';
     if (isIdea && !it.done) {
       html += '<button type="button" class="btn" data-act="convert" data-id="' + it.id + '">Převést na úkol</button>';
-      html += '<button type="button" class="btn ghost" data-act="toggle" data-id="' + it.id + '">Archivovat nápad</button>';
     } else if (it.done) {
       html += '<button type="button" class="btn" data-act="toggle" data-id="' + it.id + '">Vrátit mezi nehotové</button>';
     } else {
       html += '<button type="button" class="btn" data-act="toggle" data-id="' + it.id + '">' + IC.check + (it.repeat && it.due ? 'Hotovo – naplánovat další' : 'Označit jako hotové') + '</button>';
       html += '<button type="button" class="btn ghost" data-act="postpone" data-id="' + it.id + '">Odložit o den</button>';
     }
-    html += '<button type="button" class="btn danger" data-act="delete" data-id="' + it.id + '">Smazat</button>';
-    html += '<p class="empty" style="text-align:center;padding:4px">Vytvořeno ' + fmtShort(isoOf(it.created)) + ' ' + timeOf(it.created) + '</p></div></div>';
+    html += '</div></div>';
     return html;
   }
   function field(icon, label, forId, control) {

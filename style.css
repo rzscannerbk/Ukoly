@@ -316,3 +316,4 @@ textarea.inp { height: 72px; padding: 10px 14px; font-size: 16px; resize: none; 
 .note-view { font-size: 16px; line-height: 1.5; white-space: pre-line; overflow-wrap: anywhere; min-height: 24px; cursor: text; }
 .note-edit { border: none; background: none; color: var(--accent); font-size: 13px; font-weight: 600; text-transform: none; letter-spacing: 0; padding: 0; min-height: 28px; }
 .idea p .lnk { margin-top: 4px; }
+.created { font-size: 13px; color: var(--muted); padding-right: 8px; }
