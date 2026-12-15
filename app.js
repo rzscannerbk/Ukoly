@@ -3,7 +3,7 @@
   'use strict';
 
   const KEY = 'ukoly.v1';
-  const APP_VERSION = '1.3.0';
+  const APP_VERSION = '1.3.1';
   const LIST_COLORS = ['#2F5BEA', '#0E7C66', '#7A4BD1', '#C2410C', '#B42318', '#0369A1', '#4D7C0F', '#9D174D'];
   const REPEATS = [
     ['', 'Neopakovat'], ['1d', 'Každý den'], ['1w', 'Každý týden'], ['2w', 'Každé 2 týdny'],
@@ -571,9 +571,9 @@
       html += field(IC.repeat, 'Opakovat', 'dRep', '<select id="dRep" data-field="repeat">' + REPEATS.map(r => '<option value="' + r[0] + '"' + (r[0] === it.repeat ? ' selected' : '') + '>' + r[1] + '</option>').join('') + '</select>');
     }
     html += field(IC.list, 'Seznam', 'dList', '<select id="dList" data-field="list"><option value="">Žádný</option>' + db.lists.map(l => '<option value="' + l.id + '"' + (l.id === it.list ? ' selected' : '') + '>' + esc(l.name) + '</option>').join('') + NEW_LIST_OPT + '</select>');
-    if (isIdea) html += field(IC.tag, 'Štítek', 'dTag', '<input id="dTag" data-field="tag" value="' + esc(it.tag) + '" placeholder="např. Dům" autocomplete="off">');
+    html += field(IC.tag, 'Štítek', 'dTag', '<input id="dTag" data-field="tag" value="' + esc(it.tag) + '" placeholder="např. Dům" autocomplete="off">');
     html += '</section>';
-    if (isIdea) html += '<div id="tagSugD" class="tag-sug">' + tagSuggest(it.tag, 'data-act="tagpick"') + '</div>';
+    html += '<div id="tagSugD" class="tag-sug">' + tagSuggest(it.tag, 'data-act="tagpick"') + '</div>';
 
     if (it.repeat && !it.due) html += '<div class="empty" style="padding:0 8px;color:var(--warn)">Pro opakování nastav termín – od něj se počítá další.</div>';
 
@@ -703,9 +703,9 @@
         '<div class="box">' +
         (st.type === 'povinnost' ? field(IC.repeat, 'Opakovat', 'shRep', '<select id="shRep">' + REPEATS.map(r => '<option value="' + r[0] + '"' + (r[0] === st.repeat ? ' selected' : '') + '>' + r[1] + '</option>').join('') + '</select>') : '') +
         field(IC.list, 'Seznam', 'shList', '<select id="shList"><option value="">Žádný</option>' + db.lists.map(l => '<option value="' + l.id + '"' + (l.id === st.list ? ' selected' : '') + '>' + esc(l.name) + '</option>').join('') + NEW_LIST_OPT + '</select>') +
-        (isIdea ? field(IC.tag, 'Štítek', 'shTag', '<input id="shTag" value="' + esc(st.tag) + '" placeholder="např. Dům" autocomplete="off">') : '') +
+        field(IC.tag, 'Štítek', 'shTag', '<input id="shTag" value="' + esc(st.tag) + '" placeholder="např. Dům" autocomplete="off">') +
         '</div>' +
-        (isIdea ? '<div id="tagSugSh" class="tag-sug">' + tagSuggest(st.tag, 'data-s="tagpick"') + '</div>' : '') +
+        '<div id="tagSugSh" class="tag-sug">' + tagSuggest(st.tag, 'data-s="tagpick"') + '</div>' +
         '<div><label class="lbl" for="shNote">Poznámka</label><textarea id="shNote" class="inp" placeholder="Nepovinné…">' + esc(st.note) + '</textarea></div>' +
         '<button type="button" class="btn" data-s="save">Uložit</button></section>';
       const name = $('#shName');
@@ -725,7 +725,7 @@
       const title = st.title.trim();
       if (!title) { $('#shName').focus(); toast('Napiš název'); return; }
       const due = st.type === 'napad' ? '' : whenDate();
-      const data = { type: st.type, title, note: st.note.trim(), list: st.list, due, repeat: st.type === 'povinnost' && due ? st.repeat : '', tag: st.type === 'napad' ? st.tag : '' };
+      const data = { type: st.type, title, note: st.note.trim(), list: st.list, due, repeat: st.type === 'povinnost' && due ? st.repeat : '', tag: st.tag };
       if (st.convertId) {
         const it = byId(st.convertId);
         if (it) { Object.assign(it, data, { updated: Date.now() }); }
@@ -793,7 +793,7 @@
       case 'caltoday': calSel = today(); calMonth = calSel.slice(0, 8) + '01'; render(); break;
       case 'calday': calSel = b.dataset.d; if (calSel.slice(0, 7) !== calMonth.slice(0, 7)) calMonth = calSel.slice(0, 8) + '01'; render(); break;
       case 'caladd': openSheet({ type: 'ukol', due: calSel }); break;
-      case 'convert': if (it) openSheet({ type: 'ukol', title: it.title, note: it.note, list: it.list, convertId: it.id }); break;
+      case 'convert': if (it) openSheet({ type: 'ukol', title: it.title, note: it.note, list: it.list, tag: it.tag, convertId: it.id }); break;
       case 'postpone': postpone(id); break;
       case 'delete': if (confirm('Opravdu smazat „' + (it ? it.title : '') + '“?')) removeItem(id); break;
       case 'cleardue': { const d = curDetail(); if (d) { d.due = ''; d.updated = Date.now(); save(); render(); } break; }
