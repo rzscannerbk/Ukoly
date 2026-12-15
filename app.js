@@ -3,7 +3,7 @@
   'use strict';
 
   const KEY = 'ukoly.v1';
-  const APP_VERSION = '1.2.1';
+  const APP_VERSION = '1.3.0';
   const LIST_COLORS = ['#2F5BEA', '#0E7C66', '#7A4BD1', '#C2410C', '#B42318', '#0369A1', '#4D7C0F', '#9D174D'];
   const REPEATS = [
     ['', 'Neopakovat'], ['1d', 'Každý den'], ['1w', 'Každý týden'], ['2w', 'Každé 2 týdny'],
@@ -30,6 +30,7 @@
     type: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="M8 12h8"/></svg>',
     x: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6L6 18M6 6l12 12"/></svg>',
     trash: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14"/></svg>',
+    pen: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4z"/><path d="M14 6l4 4"/></svg>',
     task: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V3h6v1"/><path d="M9 12l2 2 4-4"/></svg>',
     link: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7"/><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/></svg>',
     inbox: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.5 5h13L22 12v6a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-6z"/></svg>'
@@ -259,7 +260,7 @@
   function render() {
     const r = route();
     const view = $('#view');
-    const tabFor = { dnes: 'dnes', povinnosti: 'dnes', hotovo: 'dnes', hledat: 'dnes', timeline: 'timeline', kalendar: '', napady: 'napady', vice: 'vice' };
+    const tabFor = { dnes: 'dnes', povinnosti: 'dnes', hotovo: 'dnes', hledat: 'dnes', timeline: 'timeline', kalendar: '', stitek: '', seznam: '', napady: 'napady', vice: 'vice' };
     document.querySelectorAll('.tab').forEach(t => {
       const on = t.dataset.tab === tabFor[r.name];
       t.classList.toggle('on', on);
@@ -268,8 +269,8 @@
     const isDetail = r.name === 'detail';
     document.body.classList.toggle('hide-tabbar', isDetail);
     view.classList.toggle('no-tabbar', isDetail);
-    if (!isDetail) { lastListHash = '#/' + r.name; noteEditing = false; }
-    const fn = { dnes: vDnes, timeline: vTimeline, kalendar: vKalendar, napady: vNapady, vice: vVice, povinnosti: vPovinnosti, hotovo: vHotovo, detail: vDetail, hledat: vHledat }[r.name] || vDnes;
+    if (!isDetail) { lastListHash = (r.name === 'stitek' || r.name === 'seznam') ? location.hash : '#/' + r.name; noteEditing = false; }
+    const fn = { stitek: vStitek, seznam: vSeznam, dnes: vDnes, timeline: vTimeline, kalendar: vKalendar, napady: vNapady, vice: vVice, povinnosti: vPovinnosti, hotovo: vHotovo, detail: vDetail, hledat: vHledat }[r.name] || vDnes;
     const keepScroll = view.dataset.route === location.hash;
     const y = window.scrollY;
     view.innerHTML = fn(r.arg);
@@ -286,9 +287,9 @@
     const meta = [];
     let badge = '';
     let red = false;
-    if (opt.created) meta.push(timeOf(it.created) + ' · ' + TYPES[it.type]);
+    if (opt.created) meta.push(timeOf(it.created));
     if (it.type === 'napad') {
-      if (it.tag) meta.push(esc(it.tag));
+      /* štítek je v čipu */
     } else if (it.done) {
       meta.push('hotovo ' + (isoOf(it.doneAt) === td ? 'dnes ' + timeOf(it.doneAt) : fmtShort(isoOf(it.doneAt))));
     } else if (it.type === 'povinnost') {
@@ -307,15 +308,23 @@
       if (it.time) meta.push((it.due === td && opt.hideToday ? 'do ' : '') + it.time);
     }
     if (it.steps && it.steps.length && it.type !== 'napad') meta.push(it.steps.filter(s => s.done).length + '/' + it.steps.length + ' kroků');
-    const l = it.list && listById(it.list);
-    if (l && opt.showList) meta.push(esc(l.name));
     const lead = '<span class="tico ' + it.type + (it.done ? ' done' : '') + '" title="' + TYPES[it.type] + '">' + TYPE_IC[it.type] + '<span class="sr">' + TYPES[it.type] + '</span></span>';
     return '<div class="sw" data-id="' + it.id + '">' +
       '<div class="sw-bg sw-r" aria-hidden="true">' + IC.check + (it.done ? 'Vrátit' : 'Splněno') + '</div>' +
       '<div class="sw-bg sw-l" aria-hidden="true">Smazat' + IC.trash + '</div>' +
       '<div class="row' + (it.done ? ' done' : '') + '">' + lead +
-      '<button type="button" class="row-main" data-act="open" data-id="' + it.id + '"><span class="row-title">' + esc(it.title) + '</span>' +
-      (meta.length ? '<span class="row-meta' + (red ? ' red' : '') + '">' + meta.join(' · ') + '</span>' : '') + '</button>' + badge + '</div></div>';
+      '<div class="row-body"><button type="button" class="row-main" data-act="open" data-id="' + it.id + '"><span class="row-title">' + esc(it.title) + '</span>' +
+      (meta.length ? '<span class="row-meta' + (red ? ' red' : '') + '">' + meta.join(' · ') + '</span>' : '') + '</button>' + metaChips(it, opt) + '</div>' + badge + '</div></div>';
+  }
+  /* Klikací štítek a seznam s ikonou */
+  function metaChips(it, opt) {
+    opt = opt || {};
+    const r = route();
+    const l = it.list && listById(it.list);
+    let h = '';
+    if (it.tag && !(r.name === 'stitek' && r.arg === it.tag)) h += '<a class="mchip" href="#/stitek/' + encodeURIComponent(it.tag) + '">' + IC.tag + '<span>' + esc(it.tag) + '</span></a>';
+    if (l && !(r.name === 'seznam' && r.arg === l.id)) h += '<a class="mchip" href="#/seznam/' + encodeURIComponent(l.id) + '">' + IC.list + '<span>' + esc(l.name) + '</span><i style="background:' + esc(l.color) + '"></i></a>';
+    return h ? '<span class="mchips' + (opt.inline ? ' inline' : '') + '">' + h + '</span>' : '';
   }
   function cardHTML(title, items, opt) {
     opt = opt || {};
@@ -402,6 +411,29 @@
     return html + '</div>';
   }
 
+  /* ---------- Vše se štítkem / v seznamu ---------- */
+  function groupView(title, iconHTML, items, emptyText, extra) {
+    const open = items.filter(i => !i.done).sort((a, b) => (a.type === 'napad') - (b.type === 'napad') || sortOpen(a, b));
+    const done = items.filter(i => i.done).sort((a, b) => b.doneAt - a.doneAt);
+    let html = '<div class="head-top" style="padding:0 8px"><button type="button" class="back" data-act="histback">' + IC.back + 'Zpět</button>' + (extra || '') + '</div>';
+    html += '<header class="head" style="padding-top:0"><span class="head-sub">' + open.length + ' ' + pl(open.length, 'otevřená položka', 'otevřené položky', 'otevřených položek') + (done.length ? ' · ' + done.length + ' hotovo' : '') + '</span>' +
+      '<h1 class="group-h">' + iconHTML + '<span>' + esc(title) + '</span></h1></header>';
+    if (!items.length) return html + emptyBig('Nic tu není', emptyText);
+    html += '<div class="stack">';
+    if (open.length) html += cardHTML('Otevřené', open);
+    if (done.length) html += cardHTML('Hotovo', done);
+    return html + '</div>';
+  }
+  function vStitek(tag) {
+    return groupView(tag, '<span class="tico napad">' + IC.tag + '</span>', db.items.filter(i => i.tag === tag && !i.series), 'S tímto štítkem nic není.');
+  }
+  function vSeznam(id) {
+    const l = listById(id);
+    if (!l) return groupView('Seznam neexistuje', '', [], 'Možná byl smazán.');
+    return groupView(l.name, '<span class="tico" style="background:' + esc(l.color) + ';color:#fff">' + IC.list + '</span>', db.items.filter(i => i.list === id && !i.series), 'V seznamu zatím nic není. Přidej položku a vyber tento seznam.',
+      '<button type="button" class="back" data-act="renlist" data-lid="' + l.id + '" style="padding:0 8px">Přejmenovat</button>');
+  }
+
   /* ---------- Měsíční kalendář ---------- */
   function vKalendar() {
     const td = today();
@@ -460,7 +492,7 @@
     html += '<div class="ideas">' + shown.map(i =>
       '<article class="idea"><button type="button" class="idea-head" data-act="open" data-id="' + i.id + '"><span class="idea-ic">' + IC.idea + '</span><span>' + esc(i.title) + '</span></button>' +
       (i.note ? '<p>' + linkify(i.note) + '</p>' : '') +
-      '<div class="idea-foot">' + (i.tag ? '<span class="badge">' + esc(i.tag) + '</span>' : '<span></span>') +
+      '<div class="idea-foot">' + (metaChips(i, { inline: true }) || '<span></span>') +
       '<button type="button" class="link-btn" data-act="convert" data-id="' + i.id + '">Převést na úkol →</button></div></article>').join('') + '</div>';
     return html;
   }
@@ -518,7 +550,7 @@
   function vDetail(id) {
     const it = byId(id);
     if (!it) return '<div><a class="back" href="#/dnes">' + IC.back + 'Dnes</a></div>' + emptyBig('Položka neexistuje', 'Možná byla smazána.');
-    const backLbl = { '#/dnes': 'Dnes', '#/timeline': 'Timeline', '#/kalendar': 'Kalendář', '#/napady': 'Nápady', '#/povinnosti': 'Povinnosti', '#/hotovo': 'Hotovo', '#/hledat': 'Hledat', '#/vice': 'Více' }[lastListHash] || 'Zpět';
+    const backLbl = lastListHash.startsWith('#/stitek') ? 'Štítek' : lastListHash.startsWith('#/seznam') ? 'Seznam' : { '#/dnes': 'Dnes', '#/timeline': 'Timeline', '#/kalendar': 'Kalendář', '#/napady': 'Nápady', '#/povinnosti': 'Povinnosti', '#/hotovo': 'Hotovo', '#/hledat': 'Hledat', '#/vice': 'Více' }[lastListHash] || 'Zpět';
     const isIdea = it.type === 'napad';
     const listName = it.list && listById(it.list) ? listById(it.list).name : '';
     let html = '<div class="head-top"><button type="button" class="back" data-act="back">' + IC.back + backLbl + '</button>' +
@@ -539,8 +571,9 @@
       html += field(IC.repeat, 'Opakovat', 'dRep', '<select id="dRep" data-field="repeat">' + REPEATS.map(r => '<option value="' + r[0] + '"' + (r[0] === it.repeat ? ' selected' : '') + '>' + r[1] + '</option>').join('') + '</select>');
     }
     html += field(IC.list, 'Seznam', 'dList', '<select id="dList" data-field="list"><option value="">Žádný</option>' + db.lists.map(l => '<option value="' + l.id + '"' + (l.id === it.list ? ' selected' : '') + '>' + esc(l.name) + '</option>').join('') + NEW_LIST_OPT + '</select>');
-    if (isIdea) html += field(IC.tag, 'Štítek', 'dTag', '<input id="dTag" data-field="tag" list="tagList" value="' + esc(it.tag) + '" placeholder="např. Dům">' + tagDatalist());
+    if (isIdea) html += field(IC.tag, 'Štítek', 'dTag', '<input id="dTag" data-field="tag" value="' + esc(it.tag) + '" placeholder="např. Dům" autocomplete="off">');
     html += '</section>';
+    if (isIdea) html += '<div id="tagSugD" class="tag-sug">' + tagSuggest(it.tag, 'data-act="tagpick"') + '</div>';
 
     if (it.repeat && !it.due) html += '<div class="empty" style="padding:0 8px;color:var(--warn)">Pro opakování nastav termín – od něj se počítá další.</div>';
 
@@ -577,6 +610,18 @@
     return '<span style="position:relative;display:inline-flex;align-items:center;min-height:40px;color:var(--accent);font-size:15px">' + esc(text) +
       '<input id="' + id + '" type="' + type + '" data-field="' + fieldName + '" value="' + esc(value) + '" style="position:absolute;inset:0;opacity:0;width:100%;max-width:none"></span>';
   }
+  function allTags() {
+    const c = {};
+    db.items.forEach(i => { if (i.tag) c[i.tag] = (c[i.tag] || 0) + 1; });
+    return Object.keys(c).sort((a, b) => c[b] - c[a] || a.localeCompare(b, 'cs'));
+  }
+  function tagSuggest(cur, act) {
+    const norm = x => (x || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+    const q = norm(cur.trim());
+    const tags = allTags().filter(t => t !== cur.trim() && (!q || norm(t).includes(q))).slice(0, 10);
+    if (!tags.length) return '';
+    return '<span class="sug-lbl">Použité štítky</span><div class="chips wrap">' + tags.map(t => '<button type="button" class="chip sm" ' + act + ' data-v="' + esc(t) + '">' + IC.tag + esc(t) + '</button>').join('') + '</div>';
+  }
   function tagDatalist() {
     const tags = [...new Set(db.items.map(i => i.tag).filter(Boolean))];
     return '<datalist id="tagList">' + tags.map(t => '<option value="' + esc(t) + '">').join('') + '</datalist>';
@@ -591,8 +636,8 @@
     const counts = id => db.items.filter(i => i.list === id && !i.done).length;
     let html = '<header class="head"><div class="head-top"></div><h1>Více</h1></header><div class="stack">';
     html += '<section class="card"><h2 class="card-title"><span>Seznamy</span></h2>' + db.lists.map(l =>
-      '<div class="row"><span class="list-dot" style="background:' + esc(l.color) + '"></span><button type="button" class="row-main" data-act="renlist" data-lid="' + l.id + '"><span class="row-title">' + esc(l.name) + '</span></button>' +
-      '<span class="row-meta">' + counts(l.id) + '</span><button type="button" class="icon-btn" data-act="dellist" data-lid="' + l.id + '" aria-label="Smazat seznam ' + esc(l.name) + '" style="color:var(--muted)">' + IC.trash + '</button></div>').join('') +
+      '<div class="row"><span class="list-dot" style="background:' + esc(l.color) + '"></span><a class="row-main" href="#/seznam/' + encodeURIComponent(l.id) + '" style="text-decoration:none"><span class="row-title">' + esc(l.name) + '</span></a>' +
+      '<span class="row-meta">' + counts(l.id) + '</span><button type="button" class="icon-btn" data-act="renlist" data-lid="' + l.id + '" aria-label="Přejmenovat seznam ' + esc(l.name) + '" style="color:var(--muted)">' + IC.pen + '</button><button type="button" class="icon-btn" data-act="dellist" data-lid="' + l.id + '" aria-label="Smazat seznam ' + esc(l.name) + '" style="color:var(--muted)">' + IC.trash + '</button></div>').join('') +
       '<button type="button" class="link-btn" data-act="newlist">' + IC.plus + 'Nový seznam</button></section>';
     html += '<section class="card" style="padding-bottom:0"><h2 class="card-title"><span>Nastavení</span></h2>';
     html += field('', 'Vzhled', 'sTheme', '<select id="sTheme" data-setting="theme"><option value="auto"' + (s.theme === 'auto' ? ' selected' : '') + '>Podle systému</option><option value="light"' + (s.theme === 'light' ? ' selected' : '') + '>Světlý</option><option value="dark"' + (s.theme === 'dark' ? ' selected' : '') + '>Tmavý</option></select>');
@@ -658,8 +703,9 @@
         '<div class="box">' +
         (st.type === 'povinnost' ? field(IC.repeat, 'Opakovat', 'shRep', '<select id="shRep">' + REPEATS.map(r => '<option value="' + r[0] + '"' + (r[0] === st.repeat ? ' selected' : '') + '>' + r[1] + '</option>').join('') + '</select>') : '') +
         field(IC.list, 'Seznam', 'shList', '<select id="shList"><option value="">Žádný</option>' + db.lists.map(l => '<option value="' + l.id + '"' + (l.id === st.list ? ' selected' : '') + '>' + esc(l.name) + '</option>').join('') + NEW_LIST_OPT + '</select>') +
-        (isIdea ? field(IC.tag, 'Štítek', 'shTag', '<input id="shTag" list="tagList" value="' + esc(st.tag) + '" placeholder="např. Dům">' + tagDatalist()) : '') +
+        (isIdea ? field(IC.tag, 'Štítek', 'shTag', '<input id="shTag" value="' + esc(st.tag) + '" placeholder="např. Dům" autocomplete="off">') : '') +
         '</div>' +
+        (isIdea ? '<div id="tagSugSh" class="tag-sug">' + tagSuggest(st.tag, 'data-s="tagpick"') + '</div>' : '') +
         '<div><label class="lbl" for="shNote">Poznámka</label><textarea id="shNote" class="inp" placeholder="Nepovinné…">' + esc(st.note) + '</textarea></div>' +
         '<button type="button" class="btn" data-s="save">Uložit</button></section>';
       const name = $('#shName');
@@ -702,7 +748,11 @@
         else if (st.when === 'zadny' && st.type === 'povinnost') st.when = 'dnes';
       }
       if (a === 'when') st.when = b.dataset.v;
+      if (a === 'tagpick') st.tag = b.dataset.v;
       draw(false);
+    };
+    root.oninput = e => {
+      if (e.target.id === 'shTag') { const box = $('#tagSugSh'); if (box) box.innerHTML = tagSuggest(e.target.value, 'data-s="tagpick"'); }
     };
     root.onchange = e => {
       if (e.target.id === 'shList' && e.target.value === '__new') {
@@ -735,6 +785,8 @@
       case 'editnote': noteEditing = true; render(); { const n = $('#dNote'); if (n) { n.focus(); n.setSelectionRange(n.value.length, n.value.length); } } break;
       case 'swyes': if (b.dataset.k === 'del') deleteItem(id, true); else toggleDone(id); break;
       case 'swno': render(); break;
+      case 'histback': if (history.length > 1) history.back(); else location.hash = '#/dnes'; break;
+      case 'tagpick': { const d = curDetail(); if (d) { d.tag = b.dataset.v; d.updated = Date.now(); save(); render(); } break; }
       case 'tlf': tlFilter = b.dataset.v; render(); break;
       case 'tlmore': tlLimit += 50; render(); break;
       case 'calprev': case 'calnext': calShift(a === 'calnext' ? 1 : -1); break;
@@ -859,6 +911,7 @@
       d[t.dataset.field] = t.dataset.field === 'title' ? t.value.replace(/\n/g, ' ') : t.value;
       d.updated = Date.now(); save();
       if (t.classList.contains('title-input')) autosize();
+      if (t.id === 'dTag') { const box = $('#tagSugD'); if (box) box.innerHTML = tagSuggest(t.value, 'data-act="tagpick"'); }
     } else if (t.dataset.step) {
       const s = d.steps.find(x => x.id === t.dataset.step); if (s) { s.t = t.value; save(); }
     }

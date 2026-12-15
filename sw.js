@@ -1,5 +1,5 @@
 /* Service worker – offline běh. Při každé změně souborů zvyš VERZE. */
-const VERZE = 'ukoly-v1.2.1';
+const VERZE = 'ukoly-v1.3.0';
 const SOUBORY = [
   './',
   './index.html',
