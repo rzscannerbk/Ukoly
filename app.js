@@ -3,7 +3,7 @@
   'use strict';
 
   const KEY = 'ukoly.v1';
-  const APP_VERSION = '1.5.2';
+  const APP_VERSION = '1.5.3';
   const LIST_COLORS = ['#2F5BEA', '#0E7C66', '#7A4BD1', '#C2410C', '#B42318', '#0369A1', '#4D7C0F', '#9D174D'];
   const REPEATS = [
     ['', 'Neopakovat'], ['1d', 'Každý den'], ['1w', 'Každý týden'], ['2w', 'Každé 2 týdny'],
@@ -480,7 +480,8 @@
     const selTitle = (n === 0 ? 'Dnes · ' : n === 1 ? 'Zítra · ' : n === -1 ? 'Včera · ' : '') + fmtLong(calSel);
     html += '<div class="stack" style="margin-top:16px"><section class="card"><h2 class="card-title"><span>' + selTitle + '</span></h2>' +
       (its.length ? its.map(i => rowHTML(i, { showList: true })).join('') : '<div class="empty">Nic naplánováno.</div>') +
-      '<button type="button" class="link-btn" data-act="caladd">' + IC.plus + 'Přidat na tento den</button></section></div>';
+      '<div class="cal-add"><button type="button" class="cal-add-btn ukol" data-act="caladd" data-t="ukol">' + IC.plus + 'Úkol</button>' +
+      '<button type="button" class="cal-add-btn povinnost" data-act="caladd" data-t="povinnost">' + IC.plus + 'Povinnost</button></div></section></div>';
     return html;
   }
 
@@ -821,7 +822,7 @@
       case 'calprev': case 'calnext': calShift(a === 'calnext' ? 1 : -1); break;
       case 'caltoday': calSel = today(); calMonth = calSel.slice(0, 8) + '01'; render(); break;
       case 'calday': calSel = b.dataset.d; if (calSel.slice(0, 7) !== calMonth.slice(0, 7)) calMonth = calSel.slice(0, 8) + '01'; render(); break;
-      case 'caladd': openSheet({ type: 'ukol', due: calSel }); break;
+      case 'caladd': openSheet({ type: b.dataset.t || 'ukol', due: calSel }); break;
       case 'convert': if (it) openSheet({ type: 'ukol', title: it.title, note: it.note, list: it.list, tag: it.tag, convertId: it.id }); break;
       case 'postpone': postpone(id); break;
       case 'delete': if (confirm('Opravdu smazat „' + (it ? it.title : '') + '“?')) removeItem(id); break;
