@@ -3,7 +3,7 @@
   'use strict';
 
   const KEY = 'ukoly.v1';
-  const APP_VERSION = '1.7.0';
+  const APP_VERSION = '1.7.1';
   const LIST_COLORS = ['#2F5BEA', '#0E7C66', '#7A4BD1', '#C2410C', '#B42318', '#0369A1', '#4D7C0F', '#9D174D'];
   const REPEATS = [
     ['', 'Neopakovat'], ['1d', 'Každý den'], ['1w', 'Každý týden'], ['2w', 'Každé 2 týdny'],
@@ -907,9 +907,13 @@
     function draw(focusTitle) {
       const isIdea = st.type === 'napad';
       const whenOpts = [['dnes', 'Dnes'], ['zitra', 'Zítra'], ['tyden', 'Do neděle'], ['datum', 'Vybrat datum'], ['zadny', 'Bez termínu']];
+      // překreslení (štítek, volba…) bez animace a bez skoku nahoru
+      const prev = root.querySelector('.sheet');
+      const again = !!prev, keepTop = prev ? prev.scrollTop : 0;
+      const stc = again ? ' static' : '';
       root.innerHTML =
-        '<div class="sheet-backdrop" data-s="close"></div>' +
-        '<section class="sheet" role="dialog" aria-modal="true" aria-labelledby="shTitle">' +
+        '<div class="sheet-backdrop' + stc + '" data-s="close"></div>' +
+        '<section class="sheet' + stc + '" role="dialog" aria-modal="true" aria-labelledby="shTitle">' +
         '<div class="sheet-head"><h2 id="shTitle" class="sheet-h ' + st.type + '">' + TYPE_IC[st.type] + (st.convertId ? 'Převést na úkol' : NOVY[st.type]) + '</h2>' +
         '<button type="button" class="back" data-s="close" style="padding:0">Zrušit</button></div>' +
         '<div><label class="lbl" for="shName">' + (isIdea ? 'Co tě napadlo' : st.type === 'povinnost' ? 'Jaká povinnost' : 'Co je potřeba udělat') + '</label><input id="shName" class="inp" value="' + esc(st.title) + '" autocomplete="off" enterkeyhint="done" placeholder="např. zítra v 9 zavolat #dům !">' +
@@ -931,6 +935,7 @@
         '<div><label class="lbl" for="shNote">Poznámka</label><textarea id="shNote" class="inp" placeholder="Nepovinné…">' + esc(st.note) + '</textarea></div>' +
         '<button type="button" class="btn" data-s="save">Uložit</button></section>';
       const name = $('#shName');
+      if (again) root.querySelector('.sheet').scrollTop = keepTop;
       if (focusTitle) { name.focus(); }
     }
     function readInputs() {

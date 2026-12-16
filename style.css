@@ -466,3 +466,4 @@ body.drag-active, body.drag-active * { user-select: none; -webkit-user-select: n
 .tag-input::placeholder { color: var(--accent); }
 .idea-foot { flex-wrap: wrap; gap: 8px; }
 .idea-foot .link-btn { white-space: nowrap; margin-left: auto; }
+.sheet.static, .sheet-backdrop.static { animation: none; }
