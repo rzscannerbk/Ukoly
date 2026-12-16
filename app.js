@@ -3,7 +3,7 @@
   'use strict';
 
   const KEY = 'ukoly.v1';
-  const APP_VERSION = '1.6.3';
+  const APP_VERSION = '1.7.0';
   const LIST_COLORS = ['#2F5BEA', '#0E7C66', '#7A4BD1', '#C2410C', '#B42318', '#0369A1', '#4D7C0F', '#9D174D'];
   const REPEATS = [
     ['', 'Neopakovat'], ['1d', 'Každý den'], ['1w', 'Každý týden'], ['2w', 'Každé 2 týdny'],
@@ -53,6 +53,17 @@
       settings: { theme: 'auto', ahead: 7 }
     };
   }
+  /* Více štítků: starý jeden „tag“ → pole „tags“ */
+  function migrate(items) {
+    items.forEach(i => {
+      if (!Array.isArray(i.tags)) i.tags = i.tag ? [i.tag] : [];
+      delete i.tag;
+    });
+    return items;
+  }
+  const tagsOf = i => Array.isArray(i.tags) ? i.tags : (i.tag ? [i.tag] : []);
+  // velké první písmeno, ale „iPad“ nechat
+  const cap = x => !x ? x : (/^\p{Ll}\p{Lu}/u.test(x) ? x : x[0].toUpperCase() + x.slice(1));
   function load() {
     try {
       const raw = localStorage.getItem(KEY);
@@ -60,7 +71,7 @@
         const d = JSON.parse(raw);
         const def = defaults();
         return {
-          items: Array.isArray(d.items) ? d.items : [],
+          items: migrate(Array.isArray(d.items) ? d.items : []),
           lists: Array.isArray(d.lists) ? d.lists : def.lists,
           settings: Object.assign(def.settings, d.settings || {})
         };
@@ -92,7 +103,7 @@
   function newItem(p) {
     return Object.assign({
       id: uid(), type: 'ukol', title: '', note: '', list: '', due: '', time: '', repeat: '',
-      tag: '', steps: [], done: false, doneAt: null, created: Date.now(), updated: Date.now()
+      tags: [], steps: [], done: false, doneAt: null, created: Date.now(), updated: Date.now()
     }, p);
   }
 
@@ -377,7 +388,7 @@
     const r = route();
     const l = it.list && listById(it.list);
     let h = '';
-    if (it.tag && !(r.name === 'stitek' && r.arg === it.tag)) h += '<a class="mchip" href="#/stitek/' + encodeURIComponent(it.tag) + '">' + IC.tag + '<span>' + esc(it.tag) + '</span></a>';
+    tagsOf(it).forEach(t => { if (!(r.name === 'stitek' && r.arg === t)) h += '<a class="mchip" href="#/stitek/' + encodeURIComponent(t) + '">' + IC.tag + '<span>' + esc(t) + '</span></a>'; });
     if (l && !(r.name === 'seznam' && r.arg === l.id)) h += '<a class="mchip" href="#/seznam/' + encodeURIComponent(l.id) + '">' + IC.list + '<span>' + esc(l.name) + '</span><i style="background:' + esc(l.color) + '"></i></a>';
     return h ? '<span class="mchips' + (opt.inline ? ' inline' : '') + '">' + h + '</span>' : '';
   }
@@ -480,7 +491,7 @@
     return html + '</div>';
   }
   function vStitek(tag) {
-    return groupView(tag, '<span class="tico napad">' + IC.tag + '</span>', db.items.filter(i => i.tag === tag && !i.series), 'S tímto štítkem nic není.');
+    return groupView(tag, '<span class="tico napad">' + IC.tag + '</span>', db.items.filter(i => tagsOf(i).includes(tag) && !i.series), 'S tímto štítkem nic není.');
   }
   function vSeznam(id) {
     const l = listById(id);
@@ -536,9 +547,9 @@
   /* ---------- Nápady ---------- */
   function vNapady() {
     const all = db.items.filter(i => i.type === 'napad' && !i.done).sort(sortIdeas);
-    const tags = [...new Set(all.map(i => i.tag).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'cs'));
+    const tags = [...new Set(all.flatMap(tagsOf))].sort((a, b) => a.localeCompare(b, 'cs'));
     if (ideaTag && !tags.includes(ideaTag)) ideaTag = '';
-    const shown = ideaTag ? all.filter(i => i.tag === ideaTag) : all;
+    const shown = ideaTag ? all.filter(i => tagsOf(i).includes(ideaTag)) : all;
     let html = headHTML(all.length + ' ' + pl(all.length, 'nápad', 'nápady', 'nápadů') + ' · nech je dozrát', 'Nápady', headBtns);
     if (!all.length) return html + '<!--/top-->' + emptyBig('Žádné nápady', 'Co tě napadne, to sem hoď. Až dozraje, převedeš to na úkol.', 'idea');
     if (tags.length) {
@@ -597,7 +608,7 @@
   }
   function resultsHTML(nq, norm) {
     if (!nq) return '<div class="empty-big">' + IC.search + '<div>Začni psát…</div></div>';
-    const res = db.items.filter(i => norm(i.title + ' ' + i.note + ' ' + i.tag + ' ' + (i.steps || []).map(s => s.t).join(' ')).includes(nq))
+    const res = db.items.filter(i => norm(i.title + ' ' + i.note + ' ' + tagsOf(i).join(' ') + ' ' + (i.steps || []).map(s => s.t).join(' ')).includes(nq))
       .sort((a, b) => (a.done - b.done) || sortOpen(a, b));
     if (!res.length) return '<div class="empty-big">Nic nenalezeno.</div>';
     return '<div class="stack">' + cardHTML('Nalezeno ' + res.length, res, { showList: true }) + '</div>';
@@ -639,9 +650,9 @@
     }
     html += field('<b class="imp-ic">!</b>', 'Důležité', 'dImp', '<button type="button" id="dImp" class="switch" role="switch" aria-checked="' + !!it.important + '" data-act="imptoggle"></button>');
     html += field(IC.list, 'Seznam', 'dList', '<select id="dList" data-field="list"><option value="">Žádný</option>' + db.lists.map(l => '<option value="' + l.id + '"' + (l.id === it.list ? ' selected' : '') + '>' + esc(l.name) + '</option>').join('') + NEW_LIST_OPT + '</select>');
-    html += field(IC.tag, 'Štítek', 'dTag', '<input id="dTag" data-field="tag" value="' + esc(it.tag) + '" placeholder="např. Dům" autocomplete="off">');
+    html += '<div class="field-block tagbox" style="border-bottom:none">' + IC.tag + tagBoxHTML(tagsOf(it), 'dTag', 'data-act="tagdel"') + '</div>';
     html += '</section>';
-    html += '<div id="tagSugD" class="tag-sug">' + tagSuggest(it.tag, 'data-act="tagpick"') + '</div>';
+    html += '<div id="tagSugD" class="tag-sug">' + tagSuggest('', 'data-act="tagpick"', tagsOf(it)) + '</div>';
 
     if (it.repeat && !it.due) html += '<div class="empty" style="padding:0 8px;color:var(--warn)">Pro opakování nastav termín – od něj se počítá další.</div>';
 
@@ -698,18 +709,31 @@
   }
   function allTags() {
     const c = {};
-    db.items.forEach(i => { if (i.tag) c[i.tag] = (c[i.tag] || 0) + 1; });
+    db.items.forEach(i => tagsOf(i).forEach(t => { c[t] = (c[t] || 0) + 1; }));
     return Object.keys(c).sort((a, b) => c[b] - c[a] || a.localeCompare(b, 'cs'));
   }
-  function tagSuggest(cur, act) {
+  function tagSuggest(cur, act, exclude) {
     const norm = x => (x || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
     const q = norm(cur.trim());
-    const tags = allTags().filter(t => t !== cur.trim() && (!q || norm(t).includes(q))).slice(0, 10);
+    const tags = allTags().filter(t => t !== cur.trim() && !(exclude || []).includes(t) && (!q || norm(t).includes(q))).slice(0, 10);
     if (!tags.length) return '';
     return '<span class="sug-lbl">Použité štítky</span><div class="chips wrap">' + tags.map(t => '<button type="button" class="chip sm" ' + act + ' data-v="' + esc(t) + '">' + IC.tag + esc(t) + '</button>').join('') + '</div>';
   }
+  /* Přidání štítku do pole – sjednotí s existujícím zápisem */
+  function addTagTo(arr, raw) {
+    const v = (raw || '').trim().replace(/^#/, '');
+    if (!v) return arr;
+    const nk = x => normTxt(x).replace(/\s+/g, '');
+    const ex = allTags().find(x => nk(x) === nk(v)) || cap(v);
+    return arr.some(x => nk(x) === nk(ex)) ? arr : arr.concat(ex);
+  }
+  function tagBoxHTML(tags, inputId, delAct) {
+    return '<div class="tagchips">' + tags.map(t => '<span class="tchip">' + IC.tag + esc(t) +
+      '<button type="button" ' + delAct + ' data-v="' + esc(t) + '" aria-label="Odebrat štítek ' + esc(t) + '">' + IC.x + '</button></span>').join('') +
+      '<label class="sr" for="' + inputId + '">Přidat štítek</label><input id="' + inputId + '" class="tag-input" placeholder="' + (tags.length ? '+ další štítek' : '+ přidat štítek') + '" enterkeyhint="enter" autocomplete="off"></div>';
+  }
   function tagDatalist() {
-    const tags = [...new Set(db.items.map(i => i.tag).filter(Boolean))];
+    const tags = allTags();
     return '<datalist id="tagList">' + tags.map(t => '<option value="' + esc(t) + '">').join('') + '</datalist>';
   }
   function autosize() {
@@ -817,24 +841,25 @@
       for (const [re, tm] of parts) { if (re.test(t)) { take(re, () => { r.time = tm; }); break; } }
     }
     // štítek, seznam, důležité
-    take(/(^|\s)#([\p{L}\p{N}_-]+)/u, m => { r.tag = m[2]; });
+    r.tags = [];
+    t = t.replace(/(^|\s)#([\p{L}\p{N}_-]+)/gu, (m0, a, tg) => { r.tags.push(tg); return ' '; });
     take(/(^|\s)@([\p{L}\p{N}_-]+)/u, m => { r.listName = m[2]; });
     take(/(^|\s)!+(?=\s|$)/, () => { r.important = true; });
     t = t.replace(/(^|\s)!(?=\S)/, () => { r.important = true; return ' '; });
     // výsledný název
     let title = t.replace(/\s+/g, ' ').trim().replace(/^[,.;:-]+\s*|\s*[,;:-]+$/g, '');
-    r.title = title ? title[0].toUpperCase() + title.slice(1) : '';
+    r.title = title ? cap(title) : '';
     if (r.repeat && !r.due) r.due = r.repeatDays ? nextDue({ due: addDays(td, -1), repeat: '1w', repeatDays: r.repeatDays }) : td;
     const nk = x => normTxt(x).replace(/\s+/g, '');
-    if (r.tag) { const ex = allTags().find(x => nk(x) === nk(r.tag)); r.tag = ex || (r.tag[0].toUpperCase() + r.tag.slice(1)); }
+    r.tags = r.tags.reduce(addTagTo, []);
     if (r.listName) {
       const l = db.lists.find(x => nk(x.name) === nk(r.listName)) || db.lists.find(x => nk(x.name).startsWith(nk(r.listName)));
-      r.list = l ? l.id : ''; r.listLabel = l ? l.name : r.listName[0].toUpperCase() + r.listName.slice(1); r.newList = !l;
+      r.list = l ? l.id : ''; r.listLabel = l ? l.name : cap(r.listName); r.newList = !l;
     }
     if (r.due) r.found.push([IC.cal, (diffDays(td, r.due) <= 1 && diffDays(td, r.due) >= 0 ? dueLabel(r.due) + ' · ' : '') + fmtShort(r.due), 'blue']);
     if (r.time) r.found.push([IC.clock, r.time, 'blue']);
     if (r.repeat) r.found.push([IC.repeat, r.repeatDays ? daysLabel(r.repeatDays) : repeatLabel(r.repeat), 'blue']);
-    if (r.tag) r.found.push([IC.tag, r.tag, 'warn']);
+    r.tags.forEach(tg => r.found.push([IC.tag, tg, 'warn']));
     if (r.listName) r.found.push([IC.list, r.listLabel + (r.newList ? ' (nový)' : ''), 'ok']);
     if (r.important) r.found.push(['<b>!</b>', 'Důležité', 'red']);
     return r;
@@ -850,7 +875,7 @@
     pre = pre || {};
     const st = {
       type: pre.type || (route().name === 'napady' ? 'napad' : route().name === 'povinnosti' ? 'povinnost' : 'ukol'),
-      title: pre.title || '', note: pre.note || '', list: pre.list || '', tag: pre.tag || '',
+      title: pre.title || '', note: pre.note || '', list: pre.list || '', tags: (pre.tags || []).slice(),
       when: 'dnes', date: today(), repeat: '', important: !!pre.important, convertId: pre.convertId || null
     };
     if (st.type === 'povinnost') st.repeat = '1m';
@@ -900,9 +925,9 @@
         field('<b class="imp-ic">!</b>', 'Důležité', 'shImp', '<button type="button" id="shImp" class="switch" role="switch" aria-checked="' + st.important + '" data-s="imp"></button>') +
         (!isIdea ? field(IC.repeat, 'Opakovat', 'shRep', '<select id="shRep">' + REPEATS.map(r => '<option value="' + r[0] + '"' + (r[0] === st.repeat ? ' selected' : '') + '>' + r[1] + '</option>').join('') + '</select>') : '') +
         field(IC.list, 'Seznam', 'shList', '<select id="shList"><option value="">Žádný</option>' + db.lists.map(l => '<option value="' + l.id + '"' + (l.id === st.list ? ' selected' : '') + '>' + esc(l.name) + '</option>').join('') + NEW_LIST_OPT + '</select>') +
-        field(IC.tag, 'Štítek', 'shTag', '<input id="shTag" value="' + esc(st.tag) + '" placeholder="např. Dům" autocomplete="off">') +
+        '<div class="field-block tagbox" style="border-bottom:none">' + IC.tag + tagBoxHTML(st.tags, 'shTag', 'data-s="tagdel"') + '</div>' +
         '</div>' +
-        '<div id="tagSugSh" class="tag-sug">' + tagSuggest(st.tag, 'data-s="tagpick"') + '</div>' +
+        '<div id="tagSugSh" class="tag-sug">' + tagSuggest('', 'data-s="tagpick"', st.tags) + '</div>' +
         '<div><label class="lbl" for="shNote">Poznámka</label><textarea id="shNote" class="inp" placeholder="Nepovinné…">' + esc(st.note) + '</textarea></div>' +
         '<button type="button" class="btn" data-s="save">Uložit</button></section>';
       const name = $('#shName');
@@ -913,7 +938,7 @@
       if (g('shName')) st.title = g('shName').value;
       if (g('shNote')) st.note = g('shNote').value;
       if (g('shList')) st.list = g('shList').value;
-      if (g('shTag')) st.tag = g('shTag').value.trim();
+      if (g('shTag') && g('shTag').value.trim()) { st.tags = addTagTo(st.tags, g('shTag').value); g('shTag').value = ''; }
       if (g('shRep')) st.repeat = g('shRep').value;
       if (g('shDate') && g('shDate').value) st.date = g('shDate').value;
     }
@@ -930,7 +955,7 @@
       }
       const data = {
         type: st.type, title: p.title || title, note: st.note.trim(), list: p.listName ? p.list : st.list, due,
-        time: p.time || '', tag: p.tag || st.tag, important: st.important || !!p.important,
+        time: p.time || '', tags: (p.tags || []).reduce(addTagTo, st.tags.slice()), important: st.important || !!p.important,
         repeat: st.type !== 'napad' && due ? (p.repeat || st.repeat) : '', repeatDays: p.repeatDays || []
       };
       if (st.convertId) {
@@ -999,12 +1024,13 @@
       }
       if (a === 'when') st.when = b.dataset.v;
       if (a === 'imp') st.important = !st.important;
-      if (a === 'tagpick') st.tag = b.dataset.v;
+      if (a === 'tagpick') st.tags = addTagTo(st.tags, b.dataset.v);
+      if (a === 'tagdel') st.tags = st.tags.filter(t => t !== b.dataset.v);
       draw(false);
     };
     root.oninput = e => {
       if (e.target.id === 'shName') refreshSmart();
-      if (e.target.id === 'shTag') { const box = $('#tagSugSh'); if (box) box.innerHTML = tagSuggest(e.target.value, 'data-s="tagpick"'); }
+      if (e.target.id === 'shTag') { const box = $('#tagSugSh'); if (box) box.innerHTML = tagSuggest(e.target.value, 'data-s="tagpick"', st.tags); }
     };
     root.onchange = e => {
       if (e.target.id === 'shList' && e.target.value === '__new') {
@@ -1013,7 +1039,14 @@
         draw(false);
       }
     };
-    root.onkeydown = e => { if (e.key === 'Enter' && e.target.id === 'shName') { e.preventDefault(); doSave(); } };
+    root.onkeydown = e => {
+      if (e.key === 'Enter' && e.target.id === 'shTag') {
+        e.preventDefault();
+        if (e.target.value.trim()) { readInputs(); draw(false); const n = $('#shTag'); if (n) n.focus(); }
+        return;
+      }
+      if (e.key === 'Enter' && e.target.id === 'shName') { e.preventDefault(); doSave(); }
+    };
     draw(true);
   }
 
@@ -1039,7 +1072,7 @@
       case 'swno': swBack(b.closest('.sw'), b.dataset.dir === 'l' ? -1 : 1); break;
       case 'swdel': deleteItem(id, true); break;
       case 'swpost': postpone(id); break;
-      case 'swconv': render(); if (it) openSheet({ type: 'ukol', title: it.title, note: it.note, list: it.list, tag: it.tag, convertId: it.id }); break;
+      case 'swconv': render(); if (it) openSheet({ type: 'ukol', title: it.title, note: it.note, list: it.list, tags: tagsOf(it), convertId: it.id }); break;
       case 'histback': if (history.length > 1) history.back(); else location.hash = '#/dnes'; break;
       case 'badgeperm':
         Notification.requestPermission().then(p => { if (p === 'granted') { updateBadge(); toast('Číslo na ikoně zapnuto'); } else toast('Bez povolení iPhone číslo neukáže'); render(); });
@@ -1047,14 +1080,15 @@
       case 'imptoggle': { const d = curDetail(); if (d) { d.important = !d.important; d.updated = Date.now(); save(); render(); } break; }
       case 'repday': { const d = curDetail(); if (d) { const n = +b.dataset.d; d.repeatDays = d.repeatDays || []; d.repeatDays = d.repeatDays.includes(n) ? d.repeatDays.filter(x => x !== n) : d.repeatDays.concat(n); d.updated = Date.now(); save(); render(); } break; }
       case 'repfrom': { const d = curDetail(); if (d) { d.repeatFrom = b.dataset.v; d.updated = Date.now(); save(); render(); } break; }
-      case 'tagpick': { const d = curDetail(); if (d) { d.tag = b.dataset.v; d.updated = Date.now(); save(); render(); } break; }
+      case 'tagpick': { const d = curDetail(); if (d) { d.tags = addTagTo(tagsOf(d), b.dataset.v); d.updated = Date.now(); save(); render(); } break; }
+      case 'tagdel': { const d = curDetail(); if (d) { d.tags = tagsOf(d).filter(t => t !== b.dataset.v); d.updated = Date.now(); save(); render(); } break; }
       case 'tlf': tlFilter = b.dataset.v; render(); break;
       case 'tlmore': tlLimit += 50; render(); break;
       case 'calprev': case 'calnext': calShift(a === 'calnext' ? 1 : -1); break;
       case 'caltoday': calSel = today(); calMonth = calSel.slice(0, 8) + '01'; render(); break;
       case 'calday': calSel = b.dataset.d; if (calSel.slice(0, 7) !== calMonth.slice(0, 7)) calMonth = calSel.slice(0, 8) + '01'; render(); break;
       case 'caladd': openSheet({ type: b.dataset.t || 'ukol', due: calSel }); break;
-      case 'convert': if (it) openSheet({ type: 'ukol', title: it.title, note: it.note, list: it.list, tag: it.tag, convertId: it.id }); break;
+      case 'convert': if (it) openSheet({ type: 'ukol', title: it.title, note: it.note, list: it.list, tags: tagsOf(it), convertId: it.id }); break;
       case 'postpone': postpone(id); break;
       case 'delete': if (confirm('Opravdu smazat „' + (it ? it.title : '') + '“?')) removeItem(id); break;
       case 'cleardue': { const d = curDetail(); if (d) { d.due = ''; d.updated = Date.now(); save(); render(); } break; }
@@ -1262,11 +1296,11 @@
     const t = e.target;
     if (t.id === 'q') { searchQ = t.value; const norm = s => (s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, ''); $('#results').innerHTML = resultsHTML(norm(searchQ.trim()), norm); return; }
     const d = curDetail(); if (!d) return;
-    if (t.dataset.field === 'title' || t.dataset.field === 'note' || t.dataset.field === 'tag') {
+    if (t.id === 'dTag') { const box = $('#tagSugD'); if (box) box.innerHTML = tagSuggest(t.value, 'data-act="tagpick"', tagsOf(d)); return; }
+    if (t.dataset.field === 'title' || t.dataset.field === 'note') {
       d[t.dataset.field] = t.dataset.field === 'title' ? t.value.replace(/\n/g, ' ') : t.value;
       d.updated = Date.now(); save();
       if (t.classList.contains('title-input')) autosize();
-      if (t.id === 'dTag') { const box = $('#tagSugD'); if (box) box.innerHTML = tagSuggest(t.value, 'data-act="tagpick"'); }
     } else if (t.dataset.step) {
       const s = d.steps.find(x => x.id === t.dataset.step); if (s) { s.t = t.value; save(); }
     }
@@ -1295,6 +1329,13 @@
   });
 
   document.addEventListener('keydown', e => {
+    if (e.key === 'Enter' && e.target.id === 'dTag') {
+      e.preventDefault();
+      const d = curDetail(); const v = e.target.value;
+      if (d && v.trim()) { d.tags = addTagTo(tagsOf(d), v); d.updated = Date.now(); save(); render(); const n = $('#dTag'); if (n) n.focus(); }
+      else e.target.blur();
+      return;
+    }
     if (e.key === 'Enter' && e.target.id === 'newStep') {
       e.preventDefault();
       if (addStep(e.target)) e.target.scrollIntoView({ block: 'nearest' });
@@ -1311,6 +1352,9 @@
   document.addEventListener('focusout', e => {
     if (e.target.id === 'dNote' && noteEditing) { noteEditing = false; setTimeout(() => { if (route().name === 'detail' && document.activeElement.id !== 'dNote') render(); }, 150); }
     if (e.target.id === 'newStep') addStep(e.target);
+    if (e.target.id === 'dTag' && e.target.value.trim()) {
+      const d = curDetail(); if (d) { d.tags = addTagTo(tagsOf(d), e.target.value); d.updated = Date.now(); save(); setTimeout(render, 0); }
+    }
   });
 
   /* Formulář drží v viditelné části obrazovky i s otevřenou klávesnicí (iOS) */
@@ -1365,7 +1409,7 @@
         const d = j.data || j;
         if (!Array.isArray(d.items)) throw new Error('Chybí položky');
         if (!confirm('Nahradit současná data zálohou (' + d.items.length + ' položek)?')) return;
-        db = { items: d.items, lists: Array.isArray(d.lists) ? d.lists : defaults().lists, settings: Object.assign(defaults().settings, d.settings || {}) };
+        db = { items: migrate(d.items), lists: Array.isArray(d.lists) ? d.lists : defaults().lists, settings: Object.assign(defaults().settings, d.settings || {}) };
         save(); applyTheme(); render(); toast('Záloha obnovena');
       } catch (err) { toast('Soubor se nepodařilo načíst'); }
     };
