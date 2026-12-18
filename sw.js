@@ -1,11 +1,14 @@
 /* Service worker – offline běh. Při každé změně souborů zvyš VERZE. */
-const VERZE = 'ukoly-v1.9.6';
+const VERZE = 'ukoly-v2.0.0';
 const SOUBORY = [
   './',
   './index.html',
   './style.css',
   './app.js',
   './manifest.webmanifest',
+  './obce.json',
+  './lib/jsQR.js',
+  './lib/qrcode.js',
   './icons/icon-192.png',
   './icons/icon-512.png',
   './icons/apple-touch-icon.png'
