@@ -3,7 +3,7 @@
   'use strict';
 
   const KEY = 'ukoly.v1';
-  const APP_VERSION = '1.8.0';
+  const APP_VERSION = '1.8.1';
   const LIST_COLORS = ['#2F5BEA', '#0E7C66', '#7A4BD1', '#C2410C', '#B42318', '#0369A1', '#4D7C0F', '#9D174D'];
   const REPEATS = [
     ['', 'Neopakovat'], ['1d', 'Každý den'], ['1w', 'Každý týden'], ['2w', 'Každé 2 týdny'],
@@ -520,7 +520,7 @@
     return (j.seasons || []).filter(x => x.season_number > 0 && x.episode_count > 0).map(x => ({ n: x.season_number, eps: x.episode_count }));
   }
   const epsOf = (it, n) => { const x = (it.seasons || []).find(q => q.n === n); return x ? x.eps : 0; };
-  const csfdUrl = it => 'https://www.csfd.cz/hledat/?q=' + encodeURIComponent(it.title + (it.tmdb && it.tmdb.year ? ' ' + it.tmdb.year : ''));
+  const csfdUrl = it => 'https://www.csfd.cz/hledat/?q=' + encodeURIComponent(((it.tmdb && it.tmdb.orig) || it.title).trim());
   const starsTxt = n => '★★★★★'.slice(0, n) + '<span class="st-off">' + '★★★★★'.slice(n) + '</span>';
 
   function zLead(it) {
