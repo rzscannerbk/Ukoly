@@ -3,7 +3,7 @@
   'use strict';
 
   const KEY = 'ukoly.v1';
-  const APP_VERSION = '1.9.0';
+  const APP_VERSION = '1.9.1';
   const LIST_COLORS = ['#2F5BEA', '#0E7C66', '#7A4BD1', '#C2410C', '#B42318', '#0369A1', '#4D7C0F', '#9D174D'];
   const REPEATS = [
     ['', 'Neopakovat'], ['1d', 'Každý den'], ['1w', 'Každý týden'], ['2w', 'Každé 2 týdny'],
@@ -509,6 +509,7 @@
 
   /* ================= ZÁBAVA: seriály, filmy, koncerty, akce ================= */
   let zFilter = 'vse';
+  const provLoading = {};
   function posterHTML(path, size) {
     return path ? '<img class="poster" src="' + TMDB_IMG + size + esc(path) + '" alt="" loading="lazy">' : '<span class="poster none">' + IC.film + '</span>';
   }
@@ -521,6 +522,56 @@
       id: x.id, type, title: x.title || x.name || '', orig: x.original_title || x.original_name || '',
       year: (x.release_date || x.first_air_date || '').slice(0, 4), poster: x.poster_path || '', overview: x.overview || ''
     }));
+  }
+  /* Kde se dívat – streamovací služby (víc najednou, uloženo jako „A, B“) */
+  const SLUZBY = ['Netflix', 'HBO Max', 'Disney+', 'Apple TV+', 'Prime Video', 'SkyShowtime', 'Oneplay', 'Voyo', 'iVysílání ČT', 'Kino', 'TV'];
+  const PROV_MAP = { 'Disney Plus': 'Disney+', 'Apple TV Plus': 'Apple TV+', 'Apple TV': 'Apple TV+', 'Amazon Prime Video': 'Prime Video', 'Amazon Video': 'Prime Video', 'Max': 'HBO Max', 'HBO Max Amazon Channel': 'HBO Max', 'Netflix basic with Ads': 'Netflix', 'Netflix Standard with Ads': 'Netflix', 'SkyShowtime Amazon Channel': 'SkyShowtime' };
+  const whereList = v => (v || '').split(',').map(x => x.trim()).filter(Boolean);
+  function allWheres() {
+    const used = [];
+    db.items.forEach(i => whereList(i.where).forEach(w => { if (!used.some(u => normTxt(u) === normTxt(w))) used.push(w); }));
+    return SLUZBY.concat(used.filter(u => !SLUZBY.some(x => normTxt(x) === normTxt(u))));
+  }
+  function addWhere(cur, raw) {
+    const list = whereList(cur);
+    raw.split(',').forEach(v => {
+      v = v.trim(); if (!v) return;
+      const canon = allWheres().find(x => normTxt(x) === normTxt(v)) || cap(v);
+      if (!list.some(x => normTxt(x) === normTxt(canon))) list.push(canon);
+    });
+    return list.join(', ');
+  }
+  // napsaný text → hotová služba (začátek názvu stačí: „voy“ → Voyo)
+  function pickWhere(v, prov) {
+    const n = normTxt(v.trim()); if (!n) return '';
+    const pool = (prov || []).concat(allWheres());
+    return pool.find(x => normTxt(x) === n) || pool.find(x => normTxt(x).startsWith(n)) || v.trim();
+  }
+  const delWhere = (cur, v) => whereList(cur).filter(x => x !== v).join(', ');
+  function whereBoxHTML(cur, inputId, delAttr) {
+    const list = whereList(cur);
+    return '<div class="tagchips">' + list.map(w => '<span class="tchip svc">' + esc(w) +
+      '<button type="button" ' + delAttr + ' data-v="' + esc(w) + '" aria-label="Odebrat ' + esc(w) + '">' + IC.x + '</button></span>').join('') +
+      '<label class="sr" for="' + inputId + '">Přidat službu</label><input id="' + inputId + '" class="tag-input" placeholder="' + (list.length ? '+ další služba' : '+ přidat službu') + '" enterkeyhint="enter" autocomplete="off"></div>';
+  }
+  function whereSuggest(q, attr, cur, prov) {
+    const have = whereList(cur).map(normTxt), nq = normTxt((q || '').trim());
+    const ok = x => !have.includes(normTxt(x)) && (!nq || normTxt(x).includes(nq));
+    const pv = (prov || []).filter(ok);
+    const rest = allWheres().filter(x => ok(x) && !pv.some(p => normTxt(p) === normTxt(x))).slice(0, nq ? 8 : 11);
+    const btn = (x, on) => '<button type="button" class="chip sm' + (on ? ' svc-on' : '') + '" ' + attr + ' data-v="' + esc(x) + '">' + esc(x) + '</button>';
+    let h = '';
+    if (pv.length) h += '<span class="sug-lbl">Dostupné v ČR</span><div class="chips wrap">' + pv.map(x => btn(x, true)).join('') + '</div>';
+    if (rest.length) h += '<span class="sug-lbl">Služby</span><div class="chips wrap">' + rest.map(x => btn(x)).join('') + '</div>';
+    return h;
+  }
+  async function tmdbProviders(t) {
+    const r = await fetch(TMDB + '/' + (t.type === 'movie' ? 'movie' : 'tv') + '/' + t.id + '/watch/providers?api_key=' + TMDB_KEY);
+    if (!r.ok) throw new Error('TMDB ' + r.status);
+    const cz = ((await r.json()).results || {}).CZ || {};
+    const out = [];
+    ['flatrate', 'free', 'ads'].forEach(k => (cz[k] || []).forEach(x => { const n = PROV_MAP[x.provider_name] || x.provider_name; if (!out.includes(n)) out.push(n); }));
+    return out;
   }
   async function tmdbTv(id) {
     const r = await fetch(TMDB + '/tv/' + id + '?api_key=' + TMDB_KEY + '&language=cs-CZ');
@@ -629,7 +680,12 @@
       html += field(IC.ticket, 'Vstupenky', 'zTixD', '<select id="zTixD" data-zf="tickets">' + [['', '—'], ['koupit', 'Koupit'], ['koupeno', 'Koupeno']].map(o => '<option value="' + o[0] + '"' + ((it.tickets || '') === o[0] ? ' selected' : '') + '>' + o[1] + '</option>').join('') + '</select>');
       if (it.tickets === 'koupeno') html += field('', 'Počet lístků', 'zCountD', '<input id="zCountD" data-zf="tcount" type="number" inputmode="numeric" min="1" value="' + esc(it.tcount || '') + '" placeholder="2">');
     } else {
-      html += field(IC.tv, 'Kde se dívat', 'zWhereD', '<input id="zWhereD" data-zf="where" value="' + esc(it.where || '') + '" placeholder="TV, kino, streaming" autocomplete="off">');
+      html += '<div class="field-block wherebox"><span class="lbl">' + IC.tv + 'Kde se dívat</span>' + whereBoxHTML(it.where, 'zWhereD', 'data-act="wdel"') +
+        '<div id="whereSugD" class="tag-sug">' + whereSuggest('', 'data-act="wadd"', it.where, it.tmdb && it.tmdb.prov) + '</div></div>';
+      if (it.tmdb && it.tmdb.id && !it.tmdb.prov && !provLoading[it.id]) {
+        provLoading[it.id] = 1;
+        tmdbProviders(it.tmdb).then(pv => { it.tmdb.prov = pv; save(); const bx = $('#whereSugD'); if (bx && curDetail() === it) bx.innerHTML = whereSuggest($('#zWhereD') ? $('#zWhereD').value : '', 'data-act="wadd"', it.where, pv); }).catch(() => {});
+      }
       html += field(IC.user, 'Doporučil(a)', 'zRecD', '<input id="zRecD" data-zf="rec" value="' + esc(it.rec || '') + '" placeholder="kdo" autocomplete="off">');
     }
     html += field('<b class="imp-ic">!</b>', 'Důležité', 'dImp', '<button type="button" id="dImp" class="switch" role="switch" aria-checked="' + !!it.important + '" data-act="imptoggle"></button>');
@@ -1111,7 +1167,8 @@
           '</div>';
       } else {
         h += '<div class="box">' +
-          field(IC.tv, 'Kde se dívat', 'zWhere', '<input id="zWhere" value="' + esc(st.where) + '" placeholder="TV, kino, streaming" autocomplete="off">') +
+          '<div class="field-block wherebox"><span class="lbl">' + IC.tv + 'Kde se dívat</span>' + whereBoxHTML(st.where, 'zWhere', 'data-s="wdel"') +
+          '<div id="whereSugSh" class="tag-sug">' + whereSuggest('', 'data-s="wadd"', st.where, st.prov) + '</div></div>' +
           field(IC.user, 'Doporučil(a)', 'zRec', '<input id="zRec" value="' + esc(st.rec) + '" placeholder="kdo to doporučil" autocomplete="off">') +
           '</div>';
       }
@@ -1195,7 +1252,7 @@
       if (g('zPlace')) st.place = g('zPlace').value.trim();
       if (g('zTix')) st.tickets = g('zTix').value;
       if (g('zCount')) st.tcount = g('zCount').value;
-      if (g('zWhere')) st.where = g('zWhere').value.trim();
+      if (g('zWhere') && g('zWhere').value.trim()) { st.where = addWhere(st.where, pickWhere(g('zWhere').value, st.prov)); g('zWhere').value = ''; }
       if (g('zRec')) st.rec = g('zRec').value.trim();
     }
     function doSave() {
@@ -1297,7 +1354,8 @@
       if (a === 'tmdbclear') { st.tmdb = null; st.seasons = null; draw(false); tmdbLookup(st.title); return; }
       if (a === 'tmdbpick') {
         const r = st.tmdbRes[+b.dataset.i]; if (!r) return;
-        st.tmdb = { id: r.id, type: r.type, poster: r.poster, year: r.year, orig: r.orig };
+        st.tmdb = { id: r.id, type: r.type, poster: r.poster, year: r.year, orig: r.orig }; st.prov = null;
+        tmdbProviders(st.tmdb).then(pv => { if (st.tmdb && st.tmdb.id === r.id) { st.prov = pv; st.tmdb.prov = pv; const bx = $('#whereSugSh'); if (bx) bx.innerHTML = whereSuggest($('#zWhere') ? $('#zWhere').value : '', 'data-s="wadd"', st.where, pv); } }).catch(() => {});
         st.title = r.title; st.tmdbRes = [];
         if (!st.note && r.overview) st.note = r.overview;
         if (r.type === 'tv') {
@@ -1307,11 +1365,14 @@
       if (a === 'imp') st.important = !st.important;
       if (a === 'tagpick') st.tags = addTagTo(st.tags, b.dataset.v);
       if (a === 'tagdel') st.tags = st.tags.filter(t => t !== b.dataset.v);
+      if (a === 'wadd') { const wi = $('#zWhere'); if (wi) wi.value = ''; readInputs(); st.where = addWhere(st.where, b.dataset.v); }
+      if (a === 'wdel') st.where = delWhere(st.where, b.dataset.v);
       draw(false);
     };
     root.oninput = e => {
       if (e.target.id === 'shName') { refreshSmart(); if (st.type === 'zabava') { if (st.tmdb && e.target.value !== st.title) { st.tmdb = null; st.seasons = null; } tmdbLookup(e.target.value); } }
       if (e.target.id === 'zTix') { readInputs(); draw(false); }
+      if (e.target.id === 'zWhere') { const box = $('#whereSugSh'); if (box) box.innerHTML = whereSuggest(e.target.value, 'data-s="wadd"', st.where, st.prov); }
       if (e.target.id === 'shTag') { const box = $('#tagSugSh'); if (box) box.innerHTML = tagSuggest(e.target.value, 'data-s="tagpick"', st.tags); }
     };
     root.onchange = e => {
@@ -1322,6 +1383,11 @@
       }
     };
     root.onkeydown = e => {
+      if (e.key === 'Enter' && e.target.id === 'zWhere') {
+        e.preventDefault();
+        if (e.target.value.trim()) { readInputs(); draw(false); const n = $('#zWhere'); if (n) n.focus(); } else e.target.blur();
+        return;
+      }
       if (e.key === 'Enter' && e.target.id === 'shTag') {
         e.preventDefault();
         if (e.target.value.trim()) { readInputs(); draw(false); const n = $('#shTag'); if (n) n.focus(); }
@@ -1363,6 +1429,8 @@
       case 'repday': { const d = curDetail(); if (d) { const n = +b.dataset.d; d.repeatDays = d.repeatDays || []; d.repeatDays = d.repeatDays.includes(n) ? d.repeatDays.filter(x => x !== n) : d.repeatDays.concat(n); d.updated = Date.now(); save(); render(); } break; }
       case 'repfrom': { const d = curDetail(); if (d) { d.repeatFrom = b.dataset.v; d.updated = Date.now(); save(); render(); } break; }
       case 'tagpick': { const d = curDetail(); if (d) { d.tags = addTagTo(tagsOf(d), b.dataset.v); d.updated = Date.now(); save(); render(); } break; }
+      case 'wadd': { const d = curDetail(); if (d) { const inp = $('#zWhereD'); d.where = addWhere(d.where, b.dataset.v); if (inp) inp.value = ''; d.updated = Date.now(); save(); render(); } break; }
+      case 'wdel': { const d = curDetail(); if (d) { d.where = delWhere(d.where, b.dataset.v); d.updated = Date.now(); save(); render(); } break; }
       case 'tagdel': { const d = curDetail(); if (d) { d.tags = tagsOf(d).filter(t => t !== b.dataset.v); d.updated = Date.now(); save(); render(); } break; }
       case 'zf': zFilter = b.dataset.v; render(); break;
       case 'ep1': if (it) bumpEp(it, 1); break;
@@ -1584,6 +1652,7 @@
     const t = e.target;
     if (t.id === 'q') { searchQ = t.value; const norm = s => (s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, ''); $('#results').innerHTML = resultsHTML(norm(searchQ.trim()), norm); return; }
     const d = curDetail(); if (!d) return;
+    if (t.id === 'zWhereD') { const box = $('#whereSugD'); if (box) box.innerHTML = whereSuggest(t.value, 'data-act="wadd"', d.where, d.tmdb && d.tmdb.prov); return; }
     if (t.id === 'dTag') { const box = $('#tagSugD'); if (box) box.innerHTML = tagSuggest(t.value, 'data-act="tagpick"', tagsOf(d)); return; }
     if (t.dataset.zf && t.tagName === 'INPUT') { d[t.dataset.zf] = t.value.trim(); d.updated = Date.now(); save(); return; }
     if (t.dataset.field === 'title' || t.dataset.field === 'note') {
@@ -1620,7 +1689,18 @@
     }
   });
 
+  // ťuk na nabídnutou službu nesmí sebrat focus poli (jinak by se uložil rozepsaný text)
+  ['pointerdown', 'mousedown'].forEach(ev => document.addEventListener(ev, e => {
+    if (e.target.closest && e.target.closest('[data-act="wadd"], [data-s="wadd"]')) e.preventDefault();
+  }));
   document.addEventListener('keydown', e => {
+    if (e.key === 'Enter' && e.target.id === 'zWhereD') {
+      e.preventDefault();
+      const d = curDetail(); const v = e.target.value;
+      if (d && v.trim()) { d.where = addWhere(d.where, pickWhere(v, d.tmdb && d.tmdb.prov)); d.updated = Date.now(); save(); render(); const n = $('#zWhereD'); if (n) n.focus(); }
+      else e.target.blur();
+      return;
+    }
     if (e.key === 'Enter' && e.target.id === 'dTag') {
       e.preventDefault();
       const d = curDetail(); const v = e.target.value;
@@ -1644,6 +1724,9 @@
   document.addEventListener('focusout', e => {
     if (e.target.id === 'dNote' && noteEditing) { noteEditing = false; setTimeout(() => { if (route().name === 'detail' && document.activeElement.id !== 'dNote') render(); }, 150); }
     if (e.target.id === 'newStep') addStep(e.target);
+    if (e.target.id === 'zWhereD' && e.target.value.trim()) {
+      const d = curDetail(); if (d) { d.where = addWhere(d.where, pickWhere(e.target.value, d.tmdb && d.tmdb.prov)); d.updated = Date.now(); save(); setTimeout(render, 0); }
+    }
     if (e.target.id === 'dTag' && e.target.value.trim()) {
       const d = curDetail(); if (d) { d.tags = addTagTo(tagsOf(d), e.target.value); d.updated = Date.now(); save(); setTimeout(render, 0); }
     }
