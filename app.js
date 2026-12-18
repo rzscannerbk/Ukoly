@@ -3,7 +3,7 @@
   'use strict';
 
   const KEY = 'ukoly.v1';
-  const APP_VERSION = '1.9.1';
+  const APP_VERSION = '1.9.2';
   const LIST_COLORS = ['#2F5BEA', '#0E7C66', '#7A4BD1', '#C2410C', '#B42318', '#0369A1', '#4D7C0F', '#9D174D'];
   const REPEATS = [
     ['', 'Neopakovat'], ['1d', 'Každý den'], ['1w', 'Každý týden'], ['2w', 'Každé 2 týdny'],
@@ -688,11 +688,7 @@
       }
       html += field(IC.user, 'Doporučil(a)', 'zRecD', '<input id="zRecD" data-zf="rec" value="' + esc(it.rec || '') + '" placeholder="kdo" autocomplete="off">');
     }
-    html += field('<b class="imp-ic">!</b>', 'Důležité', 'dImp', '<button type="button" id="dImp" class="switch" role="switch" aria-checked="' + !!it.important + '" data-act="imptoggle"></button>');
-    html += field(IC.list, 'Seznam', 'dList', '<select id="dList" data-field="list"><option value="">Žádný</option>' + db.lists.map(l => '<option value="' + l.id + '"' + (l.id === it.list ? ' selected' : '') + '>' + esc(l.name) + '</option>').join('') + NEW_LIST_OPT + '</select>');
-    html += '<div class="field-block tagbox" style="border-bottom:none">' + IC.tag + tagBoxHTML(tagsOf(it), 'dTag', 'data-act="tagdel"') + '</div>';
     html += '</section>';
-    html += '<div id="tagSugD" class="tag-sug">' + tagSuggest('', 'data-act="tagpick"', tagsOf(it)) + '</div>';
     // hodnocení
     html += '<section class="card" style="padding:14px 16px"><div class="card-title" style="padding:0 0 6px"><span>Hodnocení</span></div><div class="rate" role="radiogroup" aria-label="Hodnocení">' +
       [1, 2, 3, 4, 5].map(n => '<button type="button" role="radio" aria-checked="' + ((it.rating || 0) === n) + '" class="' + ((it.rating || 0) >= n ? 'on' : '') + '" data-act="rate" data-v="' + n + '" aria-label="' + n + ' z 5">★</button>').join('') + '</div>' +
@@ -1153,10 +1149,7 @@
         '<button type="button" role="radio" aria-checked="' + (st.kind === k) + '" class="' + (st.kind === k ? 'on' : '') + '" data-s="kind" data-v="' + k + '">' + KIND_IC[k] + '<span>' + KINDS[k] + '</span></button>').join('') + '</div>';
       h += '<div><label class="lbl" for="shName">' + (ev ? 'Název akce' : st.kind === 'serial' ? 'Název seriálu' : 'Název filmu') + '</label>' +
         '<input id="shName" class="inp" value="' + esc(st.title) + '" autocomplete="off" autocorrect="off" enterkeyhint="done" placeholder="' + (ev ? 'např. Vánoční koncert' : 'začni psát – nabídnu z databáze') + '">' +
-        '<div class="qbar" role="toolbar" aria-label="Vložit do textu"><button type="button" class="qb" data-ins="#"><b>#</b>štítek</button><button type="button" class="qb" data-ins="@"><b>@</b>seznam</button><button type="button" class="qb imp" data-ins="!"><b>!</b>důležité</button></div>' +
-        '<div id="qsug" class="qsug"></div>' +
-        (ev ? '' : '<div id="tmdbBox" class="tmdb-box">' + tmdbBoxHTML() + '</div>') +
-        '<div id="smartBox" class="smart-box">' + smartHTML(parseSmart(st.title, { lite: true })) + '</div></div>';
+        (ev ? '' : '<div id="tmdbBox" class="tmdb-box">' + tmdbBoxHTML() + '</div>') + '</div>';
       if (ev) {
         h += '<div class="box">' +
           field(IC.cal, 'Datum', 'zDate', '<input id="zDate" type="date" value="' + esc(st.zdate) + '">') +
@@ -1226,13 +1219,13 @@
         (isIdea ? '' : '<div><span class="lbl">Kdy</span><div class="chips wrap">' + whenOpts.map(w => '<button type="button" class="chip blue' + (st.when === w[0] ? ' on' : '') + '" data-s="when" data-v="' + w[0] + '">' + w[1] + '</button>').join('') + '</div>' +
           (st.when === 'datum' ? '<label class="sr" for="shDate">Datum</label><input id="shDate" type="date" class="inp" style="margin-top:10px" value="' + st.date + '">' : '') + '</div>') +
         '') +
-        '<div class="box">' +
+        (st.type === 'zabava' ? '' : '<div class="box">' +
         field('<b class="imp-ic">!</b>', 'Důležité', 'shImp', '<button type="button" id="shImp" class="switch" role="switch" aria-checked="' + st.important + '" data-s="imp"></button>') +
         (!isIdea && st.type !== 'zabava' ? field(IC.repeat, 'Opakovat', 'shRep', '<select id="shRep">' + REPEATS.map(r => '<option value="' + r[0] + '"' + (r[0] === st.repeat ? ' selected' : '') + '>' + r[1] + '</option>').join('') + '</select>') : '') +
         field(IC.list, 'Seznam', 'shList', '<select id="shList"><option value="">Žádný</option>' + db.lists.map(l => '<option value="' + l.id + '"' + (l.id === st.list ? ' selected' : '') + '>' + esc(l.name) + '</option>').join('') + NEW_LIST_OPT + '</select>') +
         '<div class="field-block tagbox" style="border-bottom:none">' + IC.tag + tagBoxHTML(st.tags, 'shTag', 'data-s="tagdel"') + '</div>' +
         '</div>' +
-        '<div id="tagSugSh" class="tag-sug">' + tagSuggest('', 'data-s="tagpick"', st.tags) + '</div>' +
+        '<div id="tagSugSh" class="tag-sug">' + tagSuggest('', 'data-s="tagpick"', st.tags) + '</div>') +
         '<div><label class="lbl" for="shNote">Poznámka</label><textarea id="shNote" class="inp" placeholder="Nepovinné…">' + esc(st.note) + '</textarea></div>' +
         '<button type="button" class="btn" data-s="save">Uložit</button></section>';
       const name = $('#shName');
@@ -1259,13 +1252,12 @@
       readInputs();
       const title = st.title.trim();
       if (!title) { $('#shName').focus(); toast('Napiš název'); return; }
-      const p = parseSmart(title, { lite: st.type === 'zabava' });
+      const p = st.type === 'zabava' ? {} : parseSmart(title);
       if (st.type === 'zabava') {
-        if (p.listName && p.newList) { const l = { id: uid(), name: p.listLabel, color: LIST_COLORS[db.lists.length % LIST_COLORS.length] }; db.lists.push(l); p.list = l.id; }
         const ev = st.kind === 'koncert' || st.kind === 'akce';
         db.items.push(newItem({
-          type: 'zabava', kind: st.kind, title: p.title || title, note: st.note.trim(), list: p.listName ? p.list : st.list,
-          tags: (p.tags || []).reduce(addTagTo, st.tags.slice()), important: st.important || !!p.important,
+          type: 'zabava', kind: st.kind, title: title, note: st.note.trim(), list: '',
+          tags: [], important: false,
           due: ev ? st.zdate : '', time: ev ? st.ztime : '', place: ev ? st.place : '', tickets: ev ? st.tickets : '', tcount: ev ? st.tcount : '',
           where: ev ? '' : st.where, rec: ev ? '' : st.rec, tmdb: st.tmdb, seasons: st.seasons, season: 1, ep: 0, rating: 0
         }));
