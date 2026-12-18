@@ -3,7 +3,7 @@
   'use strict';
 
   const KEY = 'ukoly.v1';
-  const APP_VERSION = '1.9.5';
+  const APP_VERSION = '1.9.6';
   const LIST_COLORS = ['#2F5BEA', '#0E7C66', '#7A4BD1', '#C2410C', '#B42318', '#0369A1', '#4D7C0F', '#9D174D'];
   const REPEATS = [
     ['', 'Neopakovat'], ['1d', 'Každý den'], ['1w', 'Každý týden'], ['2w', 'Každé 2 týdny'],
@@ -1245,7 +1245,7 @@
         '</div>' +
         '<div id="tagSugSh" class="tag-sug">' + tagSuggest('', 'data-s="tagpick"', st.tags) + '</div>') +
         '<div><label class="lbl" for="shNote">Poznámka</label><textarea id="shNote" class="inp" placeholder="Nepovinné…">' + esc(st.note) + '</textarea></div>' +
-        '<button type="button" class="btn" data-s="save">Uložit</button></section>';
+        '<button type="button" class="btn fab-save ' + st.type + '" data-s="save">' + IC.check + 'Uložit</button></section>';
       const name = $('#shName');
       if (again) root.querySelector('.sheet').scrollTop = keepTop;
       if (focusTitle) { name.focus(); }

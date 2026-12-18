@@ -549,3 +549,7 @@ body.drag-active, body.drag-active * { user-select: none; -webkit-user-select: n
 .tchip.svc { background: var(--fun-soft); color: var(--fun-text); padding-left: 12px; }
 .chip.svc-on { border-color: var(--fun); color: var(--fun-text); background: var(--fun-soft); font-weight: 600; }
 .wherebox .sug-lbl { margin-top: 6px; } .wherebox > .lbl { color: var(--text); }
+
+/* Plovoucí Uložit v pravém dolním rohu formuláře */
+.sheet .fab-save { position: sticky; bottom: 0; align-self: flex-end; width: auto; height: 54px; padding: 0 24px 0 20px; margin-top: -4px; border-radius: 27px; box-shadow: 0 6px 18px rgba(47,91,234,.35), 0 0 0 6px var(--card); z-index: 2; }
+.sheet .fab-save svg { width: 20px; height: 20px; stroke-width: 2.6; }
