@@ -3,7 +3,7 @@
   'use strict';
 
   const KEY = 'ukoly.v1';
-  const APP_VERSION = '1.9.4';
+  const APP_VERSION = '1.9.5';
   const LIST_COLORS = ['#2F5BEA', '#0E7C66', '#7A4BD1', '#C2410C', '#B42318', '#0369A1', '#4D7C0F', '#9D174D'];
   const REPEATS = [
     ['', 'Neopakovat'], ['1d', 'Každý den'], ['1w', 'Každý týden'], ['2w', 'Každé 2 týdny'],
@@ -1157,9 +1157,17 @@
       const ev = st.kind === 'koncert' || st.kind === 'akce';
       let h = '<div class="kindpick" role="radiogroup" aria-label="Druh">' + Object.keys(KINDS).map(k =>
         '<button type="button" role="radio" aria-checked="' + (st.kind === k) + '" class="' + (st.kind === k ? 'on' : '') + '" data-s="kind" data-v="' + k + '">' + KIND_IC[k] + '<span>' + KINDS[k] + '</span></button>').join('') + '</div>';
-      h += '<div><label class="lbl" for="shName">' + (ev ? 'Název akce' : st.kind === 'serial' ? 'Název seriálu' : 'Název filmu') + '</label>' +
-        '<input id="shName" class="inp" value="' + esc(st.title) + '" autocomplete="off" autocorrect="off" enterkeyhint="done" placeholder="' + (ev ? 'např. Vánoční koncert' : 'začni psát – nabídnu z databáze') + '">' +
-        (ev ? '' : '<div id="tmdbBox" class="tmdb-box">' + tmdbBoxHTML() + '</div>') + '</div>';
+      h += '<div><label class="lbl" id="shNameLbl" for="shName">' + zNameLbl() + '</label>' +
+        '<input id="shName" class="inp" value="' + esc(st.title) + '" autocomplete="off" autocorrect="off" enterkeyhint="done" placeholder="' + zNamePh() + '">' +
+        '<div id="tmdbBox" class="tmdb-box">' + (ev ? '' : tmdbBoxHTML()) + '</div></div>';
+      return h + '<div id="zFields">' + zFieldsHTML() + '</div>';
+    }
+    const zIsEv = () => st.kind === 'koncert' || st.kind === 'akce';
+    const zNameLbl = () => zIsEv() ? 'Název akce' : st.kind === 'serial' ? 'Název seriálu' : 'Název filmu';
+    const zNamePh = () => zIsEv() ? 'např. Vánoční koncert' : 'začni psát – nabídnu z databáze';
+    function zFieldsHTML() {
+      const ev = zIsEv();
+      let h = '';
       if (ev) {
         h += '<div class="box">' +
           field(IC.cal, 'Datum', 'zDate', '<input id="zDate" type="date" value="' + esc(st.zdate) + '">') +
@@ -1356,7 +1364,17 @@
         else if (st.when === 'zadny' && st.type === 'povinnost') st.when = 'dnes';
       }
       if (a === 'when') st.when = b.dataset.v;
-      if (a === 'kind') { st.kind = b.dataset.v; st.tmdb = null; st.seasons = null; st.tmdbRes = []; st.tmdbState = ''; }
+      if (a === 'kind') {
+        // jen dílčí překreslení – pole s názvem zůstane, klávesnice ani obrazovka neposkočí
+        st.kind = b.dataset.v; st.tmdb = null; st.seasons = null; st.tmdbRes = []; st.tmdbState = '';
+        root.querySelectorAll('[data-s="kind"]').forEach(k => { const on = k.dataset.v === st.kind; k.classList.toggle('on', on); k.setAttribute('aria-checked', on); });
+        const lb = $('#shNameLbl'); if (lb) lb.textContent = zNameLbl();
+        const n = $('#shName'); if (n) n.placeholder = zNamePh();
+        const tb = $('#tmdbBox'); if (tb) tb.innerHTML = zIsEv() ? '' : tmdbBoxHTML();
+        const zf = $('#zFields'); if (zf) zf.innerHTML = zFieldsHTML();
+        if (!zIsEv()) tmdbLookup(st.title);
+        return;
+      }
       if (a === 'tmdbclear') { st.tmdb = null; st.seasons = null; draw(false); tmdbLookup(st.title); return; }
       if (a === 'tmdbpick') {
         const r = st.tmdbRes[+b.dataset.i]; if (!r) return;
@@ -1374,11 +1392,6 @@
       if (a === 'wadd') { const wi = $('#zWhere'); if (wi) wi.value = ''; readInputs(); st.where = addWhere(st.where, b.dataset.v); }
       if (a === 'wdel') st.where = delWhere(st.where, b.dataset.v);
       draw(false);
-      if (a === 'kind') {
-        const n = $('#shName');
-        if (n) { n.focus(); n.setSelectionRange(n.value.length, n.value.length); }
-        if (st.kind === 'serial' || st.kind === 'film') tmdbLookup(st.title);
-      }
     };
     root.oninput = e => {
       if (e.target.id === 'shName') { refreshSmart(); if (st.type === 'zabava') { if (st.tmdb && e.target.value !== st.title) { st.tmdb = null; st.seasons = null; } tmdbLookup(e.target.value); } }
