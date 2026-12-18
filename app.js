@@ -3,7 +3,7 @@
   'use strict';
 
   const KEY = 'ukoly.v1';
-  const APP_VERSION = '2.0.0';
+  const APP_VERSION = '2.1.0';
   const LIST_COLORS = ['#2F5BEA', '#0E7C66', '#7A4BD1', '#C2410C', '#B42318', '#0369A1', '#4D7C0F', '#9D174D'];
   const REPEATS = [
     ['', 'Neopakovat'], ['1d', 'Každý den'], ['1w', 'Každý týden'], ['2w', 'Každé 2 týdny'],
@@ -39,6 +39,7 @@
     pen: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4z"/><path d="M14 6l4 4"/></svg>',
     ticket: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8a2 2 0 0 0 2-2h14a2 2 0 0 0 2 2v2a2 2 0 0 0 0 4v2a2 2 0 0 0-2 2H5a2 2 0 0 0-2-2v-2a2 2 0 0 0 0-4z"/><path d="M14 6v12" stroke-dasharray="2 2.5"/></svg>',
     tv: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="12" rx="2"/><path d="M8 21h8M12 17v4"/></svg>',
+    camera: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13.5" r="3.5"/></svg>',
     film: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 4v16M17 4v16M3 9h4M3 15h4M17 9h4M17 15h4"/></svg>',
     music: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>',
     star: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l2.9 6.3 6.6.6-5 4.5 1.5 6.6L12 16.8 6 20l1.5-6.6-5-4.5 6.6-.6z"/></svg>',
@@ -669,6 +670,7 @@
       '<span class="type-pill zabava">' + KINDS[it.kind || 'film'] + ' · ' + status + '</span>' +
       '<label for="dTitle" class="sr">Název</label><textarea id="dTitle" class="title-input" rows="1" data-field="title">' + esc(it.title) + '</textarea></div><!--/top--><div class="stack">';
     // plakát + ČSFD
+    if (ev && it.poster) html += '<section class="card ev-poster"><button type="button" data-act="posteropen"><img alt="Plakát" data-fid="' + it.poster + '"></button></section>';
     if (!ev) {
       html += '<section class="card zinfo">' + (it.tmdb ? posterHTML(it.tmdb.poster, 'w185') : '') +
         '<div class="zinfo-t">' + (it.tmdb ? '<b>' + esc([it.tmdb.year, it.tmdb.orig && it.tmdb.orig !== it.title ? it.tmdb.orig : ''].filter(Boolean).join(' · ')) + '</b>' + (it.seasons && it.seasons.length ? '<small>' + it.seasons.length + ' ' + pl(it.seasons.length, 'řada', 'řady', 'řad') + ' · ' + it.seasons.reduce((a, q) => a + q.eps, 0) + ' dílů</small>' : '') : '<small>Bez propojení s databází filmů</small>') +
@@ -1165,11 +1167,44 @@
       let h = '<div class="kindpick" role="radiogroup" aria-label="Druh">' + Object.keys(KINDS).map(k =>
         '<button type="button" role="radio" aria-checked="' + (st.kind === k) + '" class="' + (st.kind === k ? 'on' : '') + '" data-s="kind" data-v="' + k + '">' + KIND_IC[k] + '<span>' + KINDS[k] + '</span></button>').join('') + '</div>';
       h += '<div><label class="lbl" id="shNameLbl" for="shName">' + zNameLbl() + '</label>' +
-        '<input id="shName" class="inp" value="' + esc(st.title) + '" autocomplete="off" autocorrect="off" enterkeyhint="done" placeholder="' + zNamePh() + '">' +
+        '<div class="name-wrap' + (ev ? ' has-cam' : '') + '" id="nameWrap"><input id="shName" class="inp" value="' + esc(st.title) + '" autocomplete="off" autocorrect="off" enterkeyhint="done" placeholder="' + zNamePh() + '">' +
+        '<label class="cam-btn" aria-label="Vyplnit z fotky plakátu">' + IC.camera + '<input id="posterFile" type="file" accept="image/*" hidden></label></div>' +
+        '<div id="posterBox" class="poster-box">' + posterBoxHTML() + '</div>' +
         '<div id="tmdbBox" class="tmdb-box">' + (ev ? '' : tmdbBoxHTML()) + '</div></div>';
       return h + '<div id="zFields">' + zFieldsHTML() + '</div>';
     }
     const zIsEv = () => st.kind === 'koncert' || st.kind === 'akce';
+    function posterBoxHTML() {
+      if (!zIsEv()) return '';
+      if (st.ocr === 'busy') return '<div class="pb-row"><span class="spin"></span><span>' + esc(st.ocrMsg || 'Čtu plakát…') + '</span></div>';
+      if (st.ocr === 'err') return '<div class="pb-row err">' + esc(st.ocrMsg) + '</div>';
+      if (st.ocr === 'ok') return '<div class="pb-row ok">' + (st.posterUrl ? '<img src="' + st.posterUrl + '" alt="">' : '') + '<span><b>Vyplněno z plakátu</b><small>' + esc(st.ocrMsg) + '</small></span></div>';
+      return '';
+    }
+    async function readPoster(file) {
+      st.ocr = 'busy'; st.ocrMsg = 'Čtu plakát…'; st.posterBlob = file;
+      try { st.posterUrl = URL.createObjectURL(file); } catch (e) { st.posterUrl = ''; }
+      const pb = () => { const b = $('#posterBox'); if (b) b.innerHTML = posterBoxHTML(); };
+      pb();
+      try {
+        const r = await ocrPoster(file, m => { st.ocrMsg = m; pb(); });
+        const f = parsePoster(r, await loadObce());
+        readInputs();
+        const got = [];
+        if (f.title) { st.title = f.title; got.push('název'); }
+        if (f.date) { st.zdate = f.date; got.push('datum'); }
+        if (f.time) { st.ztime = f.time; got.push('čas'); }
+        if (f.place) { st.place = f.place; got.push('místo'); }
+        if (f.text && !st.note.includes(f.text)) st.note = (st.note ? st.note + '\n\n' : '') + f.text;
+        st.ocr = got.length ? 'ok' : 'err';
+        st.ocrMsg = got.length ? 'Načteno: ' + got.join(', ') + '. Zkontroluj, prosím.' : 'Na fotce jsem nic nepřečetl. Zkus ji vyfotit rovně a ostřeji.';
+        const set = (id, v) => { const el = document.getElementById(id); if (el) el.value = v; };
+        set('shName', st.title); set('zDate', st.zdate); set('zTime', st.ztime); set('zPlace', st.place); set('shNote', st.note);
+      } catch (err) {
+        st.ocr = 'err'; st.ocrMsg = navigator.onLine === false ? 'Poprvé je potřeba internet – stáhne se čeština pro čtení textu.' : 'Plakát se nepodařilo přečíst. Zkus to znovu.';
+      }
+      pb();
+    }
     const zNameLbl = () => zIsEv() ? 'Název akce' : st.kind === 'serial' ? 'Název seriálu' : 'Název filmu';
     const zNamePh = () => zIsEv() ? 'např. Vánoční koncert' : 'začni psát – nabídnu z databáze';
     function zFieldsHTML() {
@@ -1288,6 +1323,7 @@
           where: ev ? '' : st.where, rec: ev ? '' : st.rec, tmdb: st.tmdb, seasons: st.seasons, season: 1, ep: 0, rating: 0
         });
         db.items.push(nz);
+        if (ev && st.posterBlob) { const pid = uid(); nz.poster = pid; fPut(pid, st.posterBlob).catch(() => { delete nz.poster; save(); }); }
         if (st.convertId) db.items = db.items.filter(i => i.id !== st.convertId);
         save(); close();
         if (ev && st.tickets === 'koupeno') { location.hash = '#/detail/' + nz.id; toast('Přidej vstupenky – obrázek, PDF nebo QR kód'); }
@@ -1383,6 +1419,8 @@
         const lb = $('#shNameLbl'); if (lb) lb.textContent = zNameLbl();
         const n = $('#shName'); if (n) n.placeholder = zNamePh();
         const tb = $('#tmdbBox'); if (tb) tb.innerHTML = zIsEv() ? '' : tmdbBoxHTML();
+        const nw = $('#nameWrap'); if (nw) nw.classList.toggle('has-cam', zIsEv());
+        const pbx = $('#posterBox'); if (pbx) pbx.innerHTML = posterBoxHTML();
         const zf = $('#zFields'); if (zf) zf.innerHTML = zFieldsHTML();
         if (!zIsEv()) tmdbLookup(st.title);
         return;
@@ -1413,6 +1451,7 @@
       if (e.target.id === 'shTag') { const box = $('#tagSugSh'); if (box) box.innerHTML = tagSuggest(e.target.value, 'data-s="tagpick"', st.tags); }
     };
     root.onchange = e => {
+      if (e.target.id === 'posterFile') { const f = e.target.files[0]; e.target.value = ''; if (f) readPoster(f); return; }
       if (e.target.id === 'shList' && e.target.value === '__new') {
         readInputs();
         st.list = promptNewList();
@@ -1598,6 +1637,123 @@
     tick();
   }
 
+  /* ================= PLAKÁT → událost (rozpoznání textu v telefonu) ================= */
+  let ocrW = null;
+  async function ocrPoster(file, onMsg) {
+    const bmp = await createImageBitmap(file);
+    const sc = Math.min(1, 2000 / Math.max(bmp.width, bmp.height));
+    const cv = document.createElement('canvas'); cv.width = Math.round(bmp.width * sc); cv.height = Math.round(bmp.height * sc);
+    cv.getContext('2d').drawImage(bmp, 0, 0, cv.width, cv.height);
+    const png = await new Promise(r => cv.toBlob(r, 'image/png'));
+    const img = new Uint8Array(await png.arrayBuffer());
+    if (!ocrW) ocrW = new Worker('lib/ocr/ocr-worker.js');
+    return new Promise((res, rej) => {
+      ocrW.onmessage = e => { const d = e.data; if (d.progress) onMsg(d.progress); else if (d.error) { ocrW.terminate(); ocrW = null; rej(new Error(d.error)); } else res(d.tsv || []); };
+      ocrW.onerror = e => { ocrW = null; rej(e); };
+      ocrW.postMessage({ img }, [img.buffer]);
+    });
+  }
+  const MES = ['ledna', 'února', 'března', 'dubna', 'května', 'června', 'července', 'srpna', 'září', 'října', 'listopadu', 'prosince'];
+  const MES_N = ['leden', 'únor', 'březen', 'duben', 'květen', 'červen', 'červenec', 'srpen', 'září', 'říjen', 'listopad', 'prosinec'];
+  function tsvLines(tsv) {
+    const lines = {}, order = [];
+    tsv.split('\n').forEach(r => {
+      const c = r.split('\t'); if (c.length < 12 || c[0] !== '5') return;
+      const w = c[11].trim(), conf = +c[10]; if (!w || conf < 35) return;
+      const k = c[2] + '.' + c[3] + '.' + c[4];
+      if (!lines[k]) { lines[k] = { w: [], h: 0, top: +c[7] }; order.push(k); }
+      lines[k].w.push(w); lines[k].h = Math.max(lines[k].h, +c[9]);
+    });
+    return order.map(k => ({ t: lines[k].w.join(' ').replace(/\s+([,.:;])/g, '$1').trim(), h: lines[k].h, top: lines[k].top }))
+      .filter(l => /\p{L}{3,}/u.test(l.t) || /\d{1,2}\s*[.:]\s*\d{1,2}/.test(l.t)).sort((a, b) => a.top - b.top);
+  }
+  function parsePoster(tsvs, obce) {
+    // řádky textu s výškou písma; první průchod (rozvržení) má přednost, druhý doplní velké nápisy
+    if (typeof tsvs === 'string') tsvs = [tsvs];
+    const passes = tsvs.map(tsvLines);
+    const main = passes[0] && passes[0].length ? passes[0] : (passes[1] || []);
+    const L = main.slice();
+    passes.slice(1).forEach(ps => ps.forEach(l => { if (!L.some(x => normTxt(x.t).includes(normTxt(l.t)))) L.push(l); }));
+    const all = L.map(l => l.t).join('\n');
+    const td = today(), y0 = +td.slice(0, 4);
+    const pad = n => String(n).padStart(2, '0');
+    const mk = (d, m, y) => {
+      if (!(d >= 1 && d <= 31 && m >= 1 && m <= 12)) return '';
+      if (!y) { y = y0; if (y + '-' + pad(m) + '-' + pad(d) < td) y++; }
+      if (y < 100) y += 2000;
+      return y + '-' + pad(m) + '-' + pad(d);
+    };
+    // datum
+    let date = '', dateLine = -1;
+    const nt = normTxt(all);
+    L.forEach((l, i) => {
+      if (date) return;
+      const t = l.t;
+      // tolerantní k chybám čtení: „15. 5- 2027“, „15,5.2027“, „2027-05-15“
+      const iso = t.match(/(20\d{2})-(\d{1,2})-(\d{1,2})/);
+      if (iso) { date = mk(+iso[3], +iso[2], +iso[1]); if (date) { dateLine = i; return; } }
+      let m = t.match(/(\d{1,2})\s*[.\/,-]\s*(\d{1,2})\s*[.\/,-]\s*(\d{4}|\d{2})(?![\d:])/) || t.match(/(\d{1,2})\s*\.\s*(\d{1,2})\s*[.-](?!\s*\d)/);
+      if (m) { date = mk(+m[1], +m[2], m[3] ? +m[3] : 0); if (date) dateLine = i; return; }
+      const nl = normTxt(t);
+      for (let mi = 0; mi < 12 && !date; mi++) {
+        const re = new RegExp('(\\d{1,2})\\.?\\s*(' + normTxt(MES[mi]) + '|' + normTxt(MES_N[mi]) + ')\\b\\s*(\\d{4})?');
+        const mm = nl.match(re);
+        if (mm) { date = mk(+mm[1], mi + 1, mm[3] ? +mm[3] : 0); if (date) dateLine = i; }
+      }
+    });
+    // čas – přednost „začátek“
+    let time = '';
+    const tm = l => { const m = l.match(/(?:^|[^\d])([01]?\d|2[0-3])\s*[:.]\s*([0-5]\d)(?!\d)(?!\s*(?:kč|czk|,-|\.-))/i) || l.match(/(?:^|\s)([01]?\d|2[0-3])\s*(?:h|hod\.?|hodin)(?:\s|$)/i); return m ? pad(+m[1]) + ':' + (m[2] || '00') : ''; };
+    const startL = L.find(l => /začátek|zacatek|start|začíná/i.test(l.t) && tm(l.t));
+    time = startL ? tm(startL.t.slice(startL.t.search(/začátek|zacatek|start|začíná/i))) || tm(startL.t) : '';
+    if (!time) for (const l of L) { const t = tm(l.t.replace(/\d{1,2}\s*[.\/,-]\s*\d{1,2}\s*[.\/,-]\s*\d{2,4}/g, '')); if (t) { time = t; break; } }
+    // město
+    const byName = {};
+    obce.forEach(x => { (byName[x.k] = byName[x.k] || []).push(x); });
+    let city = null, cityLine = -1;
+    L.forEach((l, i) => {
+      const words = normTxt(l.t).replace(/[^\p{L}\d\s-]/gu, ' ').split(/\s+/).filter(Boolean);
+      for (let n = 4; n >= 1; n--) for (let s = 0; s + n <= words.length; s++) {
+        const k = words.slice(s, s + n).join(' ');
+        if (k.length < 3 || !byName[k]) continue;
+        const best = byName[k].find(x => x.o === x.n || x.o === x.n + '-město') || byName[k][0];
+        const sc = (best.o === best.n || best.o === best.n + '-město' ? 3 : 0) + n + (byName[k].length === 1 ? 1 : 0);
+        if (!city || sc > city.sc) { city = { x: best, sc, dup: byName[k].length > 1 }; cityLine = i; }
+      }
+    });
+    if (city && city.sc < 3 && !/hala|klub|club|divadl|kulturn|dům|dum|sál|sal|amfite|arén|aren|stadion|náměstí|namesti|kostel|zámek|zamek|hrad|park|kino|music|centrum/i.test(L[cityLine].t)) city = null;
+    const VENUE = /hala|klub|club|divadl|kulturn|\bdům\b|\bsál\b|amfite|arén|arena|stadion|náměstí|kostel|zámek|hrad|\bpark\b|kino|music|centrum|aula|areál|hospoda|pivovar|sokolovna/i;
+    const vl = L.findIndex(l => VENUE.test(l.t) && !/vstupenk|předprodej|www\.|\.cz/i.test(l.t));
+    let place = '';
+    const cityName = city ? (city.dup && !(city.x.o === city.x.n || city.x.o === city.x.n + '-město') ? city.x.n + ', okres ' + city.x.o : city.x.n) : '';
+    if (vl >= 0) {
+      place = L[vl].t.replace(/[|•·]+/g, ' ').replace(/\s+/g, ' ').trim();
+      if (cityName && !normTxt(place).includes(normTxt(city.x.n))) place += ', ' + cityName;
+      else if (cityName) place = place.replace(new RegExp('\\s*' + city.x.n + '\\s*$', 'i'), '').trim().replace(/,$/, '') + ', ' + cityName;
+    } else place = cityName;
+    // název – největší písmo, mimo datum/čas/místo
+    const skip = new Set([dateLine, cityLine, vl]);
+    const cand = L.map((l, i) => ({ l, i })).filter(o => !skip.has(o.i) && !/^\W*$/.test(o.l.t) && !/vstupenk|předprodej|kč\b|www|\.cz|začátek|vstup od/i.test(o.l.t));
+    cand.sort((a, b) => b.l.h - a.l.h);
+    let title = '';
+    if (cand.length) {
+      const top = cand[0];
+      title = top.l.t;
+      const nx = cand.find(o => o !== top && Math.abs(o.i - top.i) === 1 && o.l.h >= top.l.h * 0.75);
+      if (nx) title = nx.i < top.i ? nx.l.t + ' ' + title : title + ' ' + nx.l.t;
+      if (title === title.toUpperCase() && title.length > 3) title = title.charAt(0) + title.slice(1).toLowerCase();
+    }
+    return { title, date, time, place, text: L.slice().sort((a, b) => a.top - b.top).map(l => l.t).join('\n') };
+  }
+  function openImage(fid) {
+    closeOverlay();
+    const o = document.createElement('div'); o.id = 'overlay'; o.className = 'tixview';
+    o.innerHTML = '<div class="tv-bar"><button type="button" class="tv-btn" data-tv="close">' + IC.x + 'Zavřít</button></div><div class="tv-body"><img alt="Plakát"></div>';
+    document.body.appendChild(o); document.body.classList.add('sheet-open');
+    fUrl(fid).then(u => { const im = o.querySelector('img'); if (im && u) im.src = u; });
+    o.onclick = e => { if (e.target.closest('[data-tv="close"]')) closeOverlay(); };
+  }
+
   /* ---------- Události ---------- */
   document.addEventListener('click', e => {
     const p = e.target;
@@ -1641,6 +1797,7 @@
       case 'tlst': db.settings.tlState = b.dataset.v; save(); render(true); break;
       case 'placepick': { const d = curDetail(); if (d) { d.place = b.dataset.v; d.updated = Date.now(); save(); render(); } break; }
       case 'tixopen': { const d = curDetail(); if (d) openTix(d, b.dataset.v); break; }
+      case 'posteropen': { const d = curDetail(); if (d && d.poster) openImage(d.poster); break; }
       case 'tixscan': { const d = curDetail(); if (d) scanQR(d); break; }
       case 'tlmore': tlLimit += 50; render(); break;
       case 'calprev': case 'calnext': calShift(a === 'calnext' ? 1 : -1); break;
