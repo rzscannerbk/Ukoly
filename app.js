@@ -3,7 +3,7 @@
   'use strict';
 
   const KEY = 'ukoly.v1';
-  const APP_VERSION = '1.8.1';
+  const APP_VERSION = '1.8.2';
   const LIST_COLORS = ['#2F5BEA', '#0E7C66', '#7A4BD1', '#C2410C', '#B42318', '#0369A1', '#4D7C0F', '#9D174D'];
   const REPEATS = [
     ['', 'Neopakovat'], ['1d', 'Každý den'], ['1w', 'Každý týden'], ['2w', 'Každé 2 týdny'],
@@ -1730,8 +1730,8 @@
   (function splash() {
     const sp = $('#splash'); if (!sp) return;
     $('#splashVer').textContent = 'verze ' + APP_VERSION;
-    setTimeout(() => sp.classList.add('out'), 1700);
-    setTimeout(() => sp.remove(), 2000);
+    setTimeout(() => sp.classList.add('out'), 2700);
+    setTimeout(() => sp.remove(), 3000);
     sp.addEventListener('click', () => sp.remove());
   })();
   if (!db.settings.swipeTip && db.items.length) {

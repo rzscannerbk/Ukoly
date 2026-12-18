@@ -363,19 +363,21 @@ body.typing .view.has-foot { padding-bottom: 24px; }
 /* Úvodní animace (návrh 2 – tři typy) */
 .splash { position: fixed; inset: 0; z-index: 100; background: var(--bg); display: flex; flex-direction: column; align-items: center; justify-content: center; transition: opacity .3s; }
 .splash.out { opacity: 0; pointer-events: none; }
-.sp-row { display: flex; gap: 16px; }
+.sp-row { display: flex; gap: 12px; }
 .sp-it { display: flex; flex-direction: column; align-items: center; gap: 10px; opacity: 0; animation: spPop .5s cubic-bezier(.3,1.4,.5,1) forwards; animation-delay: var(--d); }
-.sp-ic { width: 84px; height: 84px; border-radius: 24px; display: flex; align-items: center; justify-content: center; background: var(--accent-soft); color: var(--accent); }
-.sp-ic svg { width: 42px; height: 42px; }
+.sp-ic { width: 72px; height: 72px; border-radius: 21px; display: flex; align-items: center; justify-content: center; background: var(--accent-soft); color: var(--accent); }
+.sp-ic svg { width: 36px; height: 36px; }
+.sp-ic.zabava { background: var(--fun-soft); color: var(--fun); }
+.sp-it b.zabava { color: var(--fun-text); }
 .sp-ic.povinnost { background: var(--danger-soft); color: var(--danger); }
 .sp-ic.napad { background: var(--warn-soft); color: var(--idea); }
 .sp-it b { font-size: 14px; font-weight: 600; color: var(--accent); }
 .sp-it b.povinnost { color: var(--danger); }
 .sp-it b.napad { color: var(--warn); }
-.sp-name { display: flex; flex-direction: column; align-items: center; gap: 6px; margin-top: 44px; opacity: 0; animation: spUp .45s ease-out .8s forwards; }
+.sp-name { display: flex; flex-direction: column; align-items: center; gap: 6px; margin-top: 44px; opacity: 0; animation: spUp .5s ease-out 1.3s forwards; }
 .sp-name strong { font-size: 44px; font-weight: 800; letter-spacing: -0.03em; }
 .sp-name span { font-size: 15px; color: var(--muted); }
-.sp-ver { position: absolute; left: 0; right: 0; bottom: calc(var(--safe-b) + 28px); text-align: center; font-size: 13px; font-weight: 500; color: var(--muted); opacity: 0; animation: spUp .4s ease-out 1s forwards; }
+.sp-ver { position: absolute; left: 0; right: 0; bottom: calc(var(--safe-b) + 28px); text-align: center; font-size: 13px; font-weight: 500; color: var(--muted); opacity: 0; animation: spUp .45s ease-out 1.6s forwards; }
 @keyframes spPop { from { opacity: 0; transform: translateY(30px) scale(.5); } to { opacity: 1; transform: none; } }
 @keyframes spUp { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) { .sp-it, .sp-name, .sp-ver { animation-duration: .01s; } }
