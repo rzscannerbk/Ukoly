@@ -3,7 +3,7 @@
   'use strict';
 
   const KEY = 'ukoly.v1';
-  const APP_VERSION = '1.9.3';
+  const APP_VERSION = '1.9.4';
   const LIST_COLORS = ['#2F5BEA', '#0E7C66', '#7A4BD1', '#C2410C', '#B42318', '#0369A1', '#4D7C0F', '#9D174D'];
   const REPEATS = [
     ['', 'Neopakovat'], ['1d', 'Každý den'], ['1w', 'Každý týden'], ['2w', 'Každé 2 týdny'],
@@ -1298,7 +1298,11 @@
       save(); close(); render();
     }
     /* Vkládání #, @, ! bez zavření klávesnice */
-    const keepFocus = e => { if (e.target.closest('[data-ins], [data-insv]')) e.preventDefault(); };
+    const keepFocus = e => {
+      if (e.target.closest('[data-ins], [data-insv]')) e.preventDefault();
+      // přepnutí druhu (seriál/film/koncert/akce) nesmí schovat klávesnici
+      else if (e.target.closest('[data-s="kind"]') && document.activeElement && document.activeElement.id === 'shName') e.preventDefault();
+    };
     root.onpointerdown = keepFocus;
     root.onmousedown = keepFocus;
     const TOKEN = /(^|\s)([#@])([\p{L}\p{N}_-]*)$/u;
@@ -1370,6 +1374,11 @@
       if (a === 'wadd') { const wi = $('#zWhere'); if (wi) wi.value = ''; readInputs(); st.where = addWhere(st.where, b.dataset.v); }
       if (a === 'wdel') st.where = delWhere(st.where, b.dataset.v);
       draw(false);
+      if (a === 'kind') {
+        const n = $('#shName');
+        if (n) { n.focus(); n.setSelectionRange(n.value.length, n.value.length); }
+        if (st.kind === 'serial' || st.kind === 'film') tmdbLookup(st.title);
+      }
     };
     root.oninput = e => {
       if (e.target.id === 'shName') { refreshSmart(); if (st.type === 'zabava') { if (st.tmdb && e.target.value !== st.title) { st.tmdb = null; st.seasons = null; } tmdbLookup(e.target.value); } }
