@@ -3,7 +3,7 @@
   'use strict';
 
   const KEY = 'ukoly.v1';
-  const APP_VERSION = '1.9.2';
+  const APP_VERSION = '1.9.3';
   const LIST_COLORS = ['#2F5BEA', '#0E7C66', '#7A4BD1', '#C2410C', '#B42318', '#0369A1', '#4D7C0F', '#9D174D'];
   const REPEATS = [
     ['', 'Neopakovat'], ['1d', 'Každý den'], ['1w', 'Každý týden'], ['2w', 'Každé 2 týdny'],
@@ -526,6 +526,15 @@
   /* Kde se dívat – streamovací služby (víc najednou, uloženo jako „A, B“) */
   const SLUZBY = ['Netflix', 'HBO Max', 'Disney+', 'Apple TV+', 'Prime Video', 'SkyShowtime', 'Oneplay', 'Voyo', 'iVysílání ČT', 'Kino', 'TV'];
   const PROV_MAP = { 'Disney Plus': 'Disney+', 'Apple TV Plus': 'Apple TV+', 'Apple TV': 'Apple TV+', 'Amazon Prime Video': 'Prime Video', 'Amazon Video': 'Prime Video', 'Max': 'HBO Max', 'HBO Max Amazon Channel': 'HBO Max', 'Netflix basic with Ads': 'Netflix', 'Netflix Standard with Ads': 'Netflix', 'SkyShowtime Amazon Channel': 'SkyShowtime' };
+  function normProvs(list) {
+    const out = [];
+    (list || []).forEach(x => {
+      let n = String(x).replace(/\s+(Amazon|Apple TV|Roku Premium)\s+Channel$/i, '').replace(/\s+with Ads$/i, '').trim();
+      n = PROV_MAP[n] || n;
+      if (!out.includes(n)) out.push(n);
+    });
+    return out;
+  }
   const whereList = v => (v || '').split(',').map(x => x.trim()).filter(Boolean);
   function allWheres() {
     const used = [];
@@ -544,7 +553,7 @@
   // napsaný text → hotová služba (začátek názvu stačí: „voy“ → Voyo)
   function pickWhere(v, prov) {
     const n = normTxt(v.trim()); if (!n) return '';
-    const pool = (prov || []).concat(allWheres());
+    const pool = normProvs(prov).concat(allWheres());
     return pool.find(x => normTxt(x) === n) || pool.find(x => normTxt(x).startsWith(n)) || v.trim();
   }
   const delWhere = (cur, v) => whereList(cur).filter(x => x !== v).join(', ');
@@ -557,7 +566,7 @@
   function whereSuggest(q, attr, cur, prov) {
     const have = whereList(cur).map(normTxt), nq = normTxt((q || '').trim());
     const ok = x => !have.includes(normTxt(x)) && (!nq || normTxt(x).includes(nq));
-    const pv = (prov || []).filter(ok);
+    const pv = normProvs(prov).filter(ok);
     const rest = allWheres().filter(x => ok(x) && !pv.some(p => normTxt(p) === normTxt(x))).slice(0, nq ? 8 : 11);
     const btn = (x, on) => '<button type="button" class="chip sm' + (on ? ' svc-on' : '') + '" ' + attr + ' data-v="' + esc(x) + '">' + esc(x) + '</button>';
     let h = '';
@@ -570,8 +579,8 @@
     if (!r.ok) throw new Error('TMDB ' + r.status);
     const cz = ((await r.json()).results || {}).CZ || {};
     const out = [];
-    ['flatrate', 'free', 'ads'].forEach(k => (cz[k] || []).forEach(x => { const n = PROV_MAP[x.provider_name] || x.provider_name; if (!out.includes(n)) out.push(n); }));
-    return out;
+    ['flatrate', 'free', 'ads'].forEach(k => (cz[k] || []).forEach(x => out.push(x.provider_name)));
+    return normProvs(out);
   }
   async function tmdbTv(id) {
     const r = await fetch(TMDB + '/tv/' + id + '?api_key=' + TMDB_KEY + '&language=cs-CZ');
@@ -580,7 +589,8 @@
     return (j.seasons || []).filter(x => x.season_number > 0 && x.episode_count > 0).map(x => ({ n: x.season_number, eps: x.episode_count }));
   }
   const epsOf = (it, n) => { const x = (it.seasons || []).find(q => q.n === n); return x ? x.eps : 0; };
-  const csfdUrl = it => 'https://www.csfd.cz/hledat/?q=' + encodeURIComponent(((it.tmdb && it.tmdb.orig) || it.title).trim());
+  // ČSFD: seriál hledá jen v seriálech, film jen ve filmech
+  const csfdUrl = it => 'https://www.csfd.cz/hledat/?' + (it.kind === 'film' ? 'series=0' : 'films=0') + '&creators=0&users=0&q=' + encodeURIComponent(((it.tmdb && it.tmdb.orig) || it.title).trim());
   const starsTxt = n => '★★★★★'.slice(0, n) + '<span class="st-off">' + '★★★★★'.slice(n) + '</span>';
 
   function zLead(it) {
