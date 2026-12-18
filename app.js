@@ -3,7 +3,7 @@
   'use strict';
 
   const KEY = 'ukoly.v1';
-  const APP_VERSION = '1.8.3';
+  const APP_VERSION = '1.9.0';
   const LIST_COLORS = ['#2F5BEA', '#0E7C66', '#7A4BD1', '#C2410C', '#B42318', '#0369A1', '#4D7C0F', '#9D174D'];
   const REPEATS = [
     ['', 'Neopakovat'], ['1d', 'Každý den'], ['1w', 'Každý týden'], ['2w', 'Každé 2 týdny'],
@@ -312,7 +312,7 @@
   let doneLimit = 30;
   let searchQ = '';
   let noteEditing = false;
-  let tlFilter = 'vse';
+  let tlFilter = 'vse', tlSegHidden = false;
   let tlLimit = 50;
   let calMonth = '';
   let calSel = '';
@@ -344,6 +344,7 @@
     const fn = { zabava: vZabava, stitek: vStitek, seznam: vSeznam, dnes: vDnes, timeline: vTimeline, kalendar: vKalendar, napady: vNapady, vice: vVice, povinnosti: vPovinnosti, hotovo: vHotovo, detail: vDetail, hledat: vHledat }[r.name] || vDnes;
     const keepScroll = view.dataset.route === location.hash;
     const y = window.scrollY;
+    if (!keepScroll) tlSegHidden = false;
     let out = fn(r.arg), foot = '';
     const fi = out.indexOf('<!--foot-->');
     if (fi >= 0) { foot = '<div class="footbar">' + out.slice(fi + 11) + '</div>'; out = out.slice(0, fi); }
@@ -479,11 +480,19 @@
   /* ---------- Timeline: vše zadané, nejnovější nahoře ---------- */
   function vTimeline() {
     const all = db.items.filter(i => !i.series).sort((a, b) => b.created - a.created);
-    const list = tlFilter === 'vse' ? all : all.filter(i => i.type === tlFilter);
-    let html = headHTML(all.length + ' ' + pl(all.length, 'položka', 'položky', 'položek') + ' · nejnovější nahoře', 'Timeline', headBtns);
+    const st = db.settings.tlState || 'open';
+    const byState = st === 'open' ? all.filter(i => !i.done) : st === 'done' ? all.filter(i => i.done) : all;
+    const list = tlFilter === 'vse' ? byState : byState.filter(i => i.type === tlFilter);
+    const sub = st === 'open' ? list.length + ' ' + pl(list.length, 'nedokončená', 'nedokončené', 'nedokončených')
+      : st === 'done' ? list.length + ' ' + pl(list.length, 'hotová', 'hotové', 'hotových')
+      : list.length + ' ' + pl(list.length, 'položka', 'položky', 'položek');
+    let html = headHTML(sub + (st === 'vse' ? ' · nejnovější nahoře' : ''), 'Timeline', headBtns);
+    html += '<div class="tl-seg' + (tlSegHidden ? ' hide' : '') + '" role="tablist" aria-label="Stav">' + [['open', 'Nedokončené'], ['vse', 'Vše'], ['done', 'Hotové']].map(x =>
+      '<button type="button" role="tab" aria-selected="' + (st === x[0]) + '" class="' + (st === x[0] ? 'on' : '') + '" data-act="tlst" data-v="' + x[0] + '">' + x[1] + '</button>').join('') + '</div>';
     const f = [['vse', 'Vše'], ['ukol', 'Úkoly'], ['povinnost', 'Povinnosti'], ['napad', 'Nápady'], ['zabava', 'Zábava']];
     html += '<nav class="chips" aria-label="Filtr">' + f.map(x => '<button type="button" class="chip' + (tlFilter === x[0] ? ' on' : '') + '" data-act="tlf" data-v="' + x[0] + '">' + x[1] + '</button>').join('') + '</nav><!--/top-->';
-    if (!list.length) return html + emptyBig('Zatím nic', 'Všechno, co přidáš tlačítkem +, se tu seřadí od nejnovějšího.');
+    if (!list.length) return html + (all.length && st === 'open' ? emptyBig('Všechno hotovo', 'Nic nedokončeného tu není. Hotové věci najdeš pod „Hotové“.')
+      : all.length ? emptyBig('Nic tu není', 'V tomhle výběru zatím nic nemáš.') : emptyBig('Zatím nic', 'Všechno, co přidáš tlačítkem +, se tu seřadí od nejnovějšího.'));
     const td = today();
     const groups = {};
     list.slice(0, tlLimit).forEach(i => { const d = isoOf(i.created); (groups[d] = groups[d] || []).push(i); });
@@ -1361,6 +1370,7 @@
       case 'zseason': { const d = curDetail(); if (d) { d.season = Math.max(1, (d.season || 1) + (+b.dataset.v)); d.ep = 0; d.updated = Date.now(); save(); render(); } break; }
       case 'rate': { const d = curDetail(); if (d) { const v = +b.dataset.v; d.rating = d.rating === v ? 0 : v; d.updated = Date.now(); save(); render(); } break; }
       case 'tlf': tlFilter = b.dataset.v; render(); break;
+      case 'tlst': db.settings.tlState = b.dataset.v; save(); render(true); break;
       case 'tlmore': tlLimit += 50; render(); break;
       case 'calprev': case 'calnext': calShift(a === 'calnext' ? 1 : -1); break;
       case 'caltoday': calSel = today(); calMonth = calSel.slice(0, 8) + '01'; render(); break;
@@ -1716,7 +1726,19 @@
   const isTyping = el => el && el.matches && el.matches('#view input:not([type="date"]):not([type="time"]):not([type="file"]), #view textarea');
   document.addEventListener('focusin', e => { if (isTyping(e.target)) document.body.classList.add('typing'); });
   document.addEventListener('focusout', () => setTimeout(() => { if (!isTyping(document.activeElement)) document.body.classList.remove('typing'); }, 50));
-  window.addEventListener('scroll', () => document.body.classList.toggle('scrolled', window.scrollY > 4), { passive: true });
+  window.addEventListener('scroll', () => {
+    const y = window.scrollY;
+    document.body.classList.toggle('scrolled', y > 4);
+    const seg = document.querySelector('.tl-seg');
+    if (!seg) return;
+    // přepínač stavu se schová při rolování dolů, vrátí se až nahoře u nejnovějších
+    if (!tlSegHidden && y > 60) { tlSegHidden = true; seg.classList.add('hide'); }
+    else if (tlSegHidden && y <= 10) { tlSegHidden = false; seg.classList.remove('hide'); }
+  }, { passive: true });
+  // ťuknutí na aktivní záložku dole = plynule nahoru na nejnovější
+  document.querySelectorAll('.tabbar a.tab').forEach(t => t.addEventListener('click', e => {
+    if (location.hash === t.getAttribute('href')) { e.preventDefault(); window.scrollTo({ top: 0, behavior: 'smooth' }); }
+  }));
   window.addEventListener('storage', e => { if (e.key === KEY) { db = load(); render(); } });
   // po půlnoci / návratu do aplikace přepočítat „Dnes“
   let lastDay = today();
