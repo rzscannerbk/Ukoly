@@ -3,7 +3,7 @@
   'use strict';
 
   const KEY = 'ukoly.v1';
-  const APP_VERSION = '1.8.2';
+  const APP_VERSION = '1.8.3';
   const LIST_COLORS = ['#2F5BEA', '#0E7C66', '#7A4BD1', '#C2410C', '#B42318', '#0369A1', '#4D7C0F', '#9D174D'];
   const REPEATS = [
     ['', 'Neopakovat'], ['1d', 'Každý den'], ['1w', 'Každý týden'], ['2w', 'Každé 2 týdny'],
@@ -394,7 +394,7 @@
     const lead = it.type === 'zabava' ? zLead(it) : '<span class="tico ' + it.type + (it.done ? ' done' : '') + '" title="' + TYPES[it.type] + '">' + TYPE_IC[it.type] + '<span class="sr">' + TYPES[it.type] + '</span>' +
       (it.important && !it.done ? '<i class="imp-dot" aria-label="Důležité">!</i>' : '') + '</span>';
     return '<div class="sw" data-id="' + it.id + '">' +
-      '<div class="sw-bg sw-r" aria-hidden="true">' + IC.check + (it.done ? 'Vrátit' : 'Splněno') + '</div>' +
+      '<div class="sw-bg sw-r" aria-hidden="true">' + IC.check + (it.done ? 'Vrátit' : it.type === 'zabava' ? (isEvent(it) ? 'Byl jsem tam' : 'Zhlédnuto') : 'Splněno') + '</div>' +
       '<div class="sw-bg sw-l" aria-hidden="true">Smazat' + IC.trash + '</div>' +
       '<div class="row' + (it.done ? ' done' : '') + (it.important && !it.done ? ' imp' : '') + '">' + lead +
       '<div class="row-body"><button type="button" class="row-main" data-act="open" data-id="' + it.id + '"><span class="row-title">' + esc(it.title) + '</span>' +
@@ -560,7 +560,7 @@
     if (d > 0 && n && it.ep >= n) {
       const next = (it.seasons || []).find(q => q.n === it.season + 1);
       if (next) toast('Dokoukána ' + it.season + '. řada', () => { it.season++; it.ep = 0; save(); render(); }, 'Další řada');
-      else toast('Poslední díl – celé dokoukáno', () => toggleDone(it.id), 'Viděno');
+      else toast('Poslední díl – celé dokoukáno', () => toggleDone(it.id), 'Zhlédnuto');
     }
   }
 
@@ -581,13 +581,13 @@
     if (soon.length) html += cardHTML('Brzy', soon, { fun: true });
     if (watching.length) html += cardHTML('Rozkoukané', watching, { sortable: true });
     if (want.length) html += cardHTML('Chci vidět · ' + want.length, want, { sortable: true });
-    if (seen.length) html += cardHTML('Viděno', seen.slice(0, 30));
+    if (seen.length) html += cardHTML('Zhlédnuto', seen.slice(0, 30));
     return html + '</div>';
   }
 
   function vDetailZ(it, backLbl) {
     const ev = isEvent(it), td = today();
-    const status = it.done ? (ev ? 'byl jsem' : 'viděno') : ev ? (it.due ? (it.due < td ? 'proběhlo' : relDays(diffDays(td, it.due))) : 'bez data') : (it.kind === 'serial' && ((it.ep || 0) > 0 || (it.season || 1) > 1) ? 'rozkoukáno' : 'chci vidět');
+    const status = it.done ? (ev ? 'byl jsem' : 'zhlédnuto') : ev ? (it.due ? (it.due < td ? 'proběhlo' : relDays(diffDays(td, it.due))) : 'bez data') : (it.kind === 'serial' && ((it.ep || 0) > 0 || (it.season || 1) > 1) ? 'rozkoukáno' : 'chci vidět');
     let html = '<div class="head-top"><button type="button" class="back" data-act="back">' + IC.back + backLbl + '</button>' +
       '<span class="created">Přidáno ' + fmtShort(isoOf(it.created)) + '</span></div>';
     html += '<div style="padding:0 8px 10px;display:flex;flex-direction:column;gap:10px">' +
@@ -631,7 +631,7 @@
     // hodnocení
     html += '<section class="card" style="padding:14px 16px"><div class="card-title" style="padding:0 0 6px"><span>Hodnocení</span></div><div class="rate" role="radiogroup" aria-label="Hodnocení">' +
       [1, 2, 3, 4, 5].map(n => '<button type="button" role="radio" aria-checked="' + ((it.rating || 0) === n) + '" class="' + ((it.rating || 0) >= n ? 'on' : '') + '" data-act="rate" data-v="' + n + '" aria-label="' + n + ' z 5">★</button>').join('') + '</div>' +
-      (it.done ? '' : '<p class="empty" style="padding:6px 0 0">Ohodnotíš po zhlédnutí – ukáže se ve Viděno.</p>') + '</section>';
+      (it.done ? '' : '<p class="empty" style="padding:6px 0 0">Ohodnotíš po zhlédnutí – ukáže se ve Zhlédnuto.</p>') + '</section>';
     // poznámka
     if (it.note && !noteEditing) {
       html += '<section class="card" style="padding:14px 16px"><div class="card-title" style="padding:0 0 6px"><span>Poznámka</span><button type="button" class="note-edit" data-act="editnote">Upravit</button></div>' +
@@ -643,7 +643,7 @@
     html += '</div><!--foot--><div class="actions">';
     html += it.done
       ? '<button type="button" class="btn" data-act="toggle" data-id="' + it.id + '">Vrátit mezi ' + (ev ? 'plánované' : 'nezhlédnuté') + '</button>'
-      : '<button type="button" class="btn fun" data-act="toggle" data-id="' + it.id + '">' + IC.check + (ev ? 'Byl jsem tam' : 'Viděno') + '</button>';
+      : '<button type="button" class="btn fun" data-act="toggle" data-id="' + it.id + '">' + IC.check + (ev ? 'Byl jsem tam' : 'Zhlédnuto') + '</button>';
     return html + '</div>';
   }
 
@@ -1530,7 +1530,7 @@
         '<button type="button" class="sw-act del" data-act="swdel" data-id="' + it.id + '">' + IC.trash + 'Smazat</button></div>';
       return;
     }
-    const q = kind === 'del' ? 'Smazat?' : it.done ? 'Vrátit mezi nehotové?' : it.type === 'zabava' ? (isEvent(it) ? 'Byl jsem tam?' : 'Viděno?') : (it.type === 'napad' ? 'Splněno? (nápad se archivuje)' : 'Splněno?');
+    const q = kind === 'del' ? 'Smazat?' : it.done ? 'Vrátit mezi nehotové?' : it.type === 'zabava' ? (isEvent(it) ? 'Byl jsem tam?' : 'Zhlédnuto?') : (it.type === 'napad' ? 'Splněno? (nápad se archivuje)' : 'Splněno?');
     wrap.classList.remove('swiping', 'dir-r', 'dir-l', 'armed');
     wrap.innerHTML = '<div class="sw-confirm ' + kind + '" role="alertdialog" aria-label="' + q + '"><span class="sw-q">' + q + '</span><span class="sw-t">' + esc(it.title) + '</span>' +
       '<button type="button" class="sw-no" data-act="swno" data-dir="r">Ne</button>' +
